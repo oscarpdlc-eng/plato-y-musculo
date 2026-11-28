@@ -240,6 +240,13 @@ details summary{cursor:pointer;font-weight:600;font-size:.88rem;color:var(--acce
 .lg.good{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}
 .lg.off{background:color-mix(in srgb,var(--warn) 22%,var(--surface))}
 .lg.planned{background:var(--surface-2)}
+.foodpanel{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:12px;background:var(--bg)}
+.foodres{display:flex;flex-direction:column;max-height:340px;overflow-y:auto}
+.foodrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border:none;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--ink);text-align:left;padding:10px 2px;cursor:pointer}
+.foodname{min-width:0;overflow-wrap:anywhere;font-weight:600;font-size:.9rem}
+.foodrow .muted{flex-shrink:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chipbtn{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:.8rem;font-weight:600;padding:6px 10px;border-radius:99px;cursor:pointer}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -283,7 +290,23 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
     </div>
 
     <div class="card">
-      <div class="top"><h2>Comidas</h2><button class="btn small ghost" id="manualBtn">+ A mano</button></div>
+      <div class="top"><h2>Comidas</h2><div class="row-actions" style="flex-wrap:nowrap"><button class="btn small" id="foodBtn" type="button">Buscar</button><button class="btn small ghost" id="manualBtn" type="button">A mano</button></div></div>
+      <div id="foodPanel" class="foodpanel" hidden>
+        <div class="field"><label for="foodQ">Buscar alimento</label><input id="foodQ" type="search" autocomplete="off" placeholder="Ej. arroz, pechuga, yogur griego, plátano"></div>
+        <div id="foodRes" class="foodres"></div>
+        <div id="foodPick" hidden style="display:flex;flex-direction:column;gap:10px">
+          <h3 id="foodName"></h3>
+          <div id="foodPor" class="chips"></div>
+          <div class="grid2">
+            <div class="field"><label for="foodG">Gramos</label><input id="foodG" type="number" min="1" inputmode="decimal"></div>
+            <div class="field"><label for="foodMeal">Comida</label><select id="foodMeal"></select></div>
+          </div>
+          <p class="small num" id="foodPrev"></p>
+          <div class="row-actions"><button class="btn" id="foodAdd" type="button">Añadir</button><button class="btn ghost" id="foodBack" type="button">Buscar otro</button></div>
+        </div>
+        <button class="linkbtn" id="foodClose" type="button">Cerrar buscador</button>
+        <p class="fine">Valores aproximados de tablas de composición (BEDCA/USDA). Para productos concretos, mira la etiqueta y usa «A mano».</p>
+      </div>
       <form id="manualForm" hidden style="display:flex;flex-direction:column;gap:10px">
         <div class="field"><label for="mfName">Alimento</label><input id="mfName" required placeholder="Ej. Yogur griego 150 g"></div>
         <div class="grid2" style="grid-template-columns:repeat(4,1fr)">
@@ -321,6 +344,7 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
       <div class="field"><label for="hint">Detalles que la foto no muestra <span class="muted">(opcional)</span></label>
         <textarea id="hint" placeholder="Ej. frito en aceite de oliva, pechuga de 200 g, salsa de yogur. Sin foto, describe aquí lo que comiste."></textarea></div>
       <button class="btn" id="analyzeBtn">Calcular calorías</button>
+      <button class="btn ghost" id="foodFromPhoto" type="button">Sin IA: buscar el alimento en la lista</button>
       <button class="btn ghost" id="cancelBtn" type="button" hidden>Cancelar</button>
       <div class="status" id="aiStatus" hidden></div>
     </div>
@@ -719,7 +743,7 @@ function fillMealSelect(sel){
   sel.replaceChildren(...MEALS.map(([v,l]) => el("option",{value:v,text:l})));
   const h = new Date().getHours(); sel.value = h < 11 ? "desayuno" : h < 16 ? "comida" : h < 20 ? "merienda" : "cena";
 }
-$("manualBtn").onclick = () => { const f = $("manualForm"); f.hidden = !f.hidden; if (!f.hidden){ f.style.display = "flex"; $("mfName").focus(); } };
+$("manualBtn").onclick = () => { $("foodPanel").hidden = true; const f = $("manualForm"); f.hidden = !f.hidden; if (!f.hidden){ f.style.display = "flex"; $("mfName").focus(); } };
 $("manualForm").addEventListener("submit", e => {
   e.preventDefault();
   items.push({id:uid(), name:$("mfName").value.trim() || "Alimento", kcal:num($("mfK").value)||0, p:num($("mfP").value)||0, c:num($("mfC").value)||0, f:num($("mfF").value)||0, meal:$("mfMeal").value});
@@ -956,6 +980,229 @@ $("profileForm").addEventListener("submit", e => {
   profile = p; isExample = false; plan = computePlan(p); store.setProfile(p);
   renderPlan(); renderTrain(); renderHoy(); renderWeek(); toast("Plan actualizado"); window.scrollTo({top:0,behavior:"smooth"});
 });
+
+/* ---------- buscador de alimentos (sin IA, sin internet) ---------- */
+// Valores aproximados por 100 g (tablas BEDCA/USDA y etiquetas habituales en España): nombre|kcal|proteína|carbohidratos|grasa|ración:g;ración:g
+const FOOD_DATA = `
+Pechuga de pollo (cruda)|110|23|0|1.5|1 filete:150
+Pechuga de pollo (a la plancha)|160|31|0|3.5|1 filete:120
+Muslo de pollo sin piel (crudo)|120|20|0|4.5|1 muslo:100
+Pollo asado con piel|220|25|0|13|1 cuarto:200
+Pechuga de pavo (cruda)|105|24|0|1|1 filete:150
+Pavo en lonchas (fiambre)|100|19|2|1.5|1 loncha:15
+Jamón cocido / York|115|19|1|4|1 loncha:20
+Jamón serrano|240|30|0|13|1 loncha:15
+Lomo de cerdo (crudo)|150|21|0|7|1 filete:120
+Solomillo de cerdo (crudo)|120|21|0|4|1 ración:150
+Ternera magra (cruda)|130|21|0|5|1 filete:150
+Carne picada de ternera 5 % (cruda)|135|21|0|5|1 ración:150
+Carne picada mixta (cruda)|250|17|0|20|1 ración:150
+Hamburguesa de ternera (cruda)|230|17|0|18|1 hamburguesa:120
+Chorizo|450|24|2|38|1 rodaja:10
+Salchichas tipo Frankfurt|280|12|2|25|1 salchicha:40
+Bacon|400|15|1|37|1 loncha:15
+Atún al natural (lata, escurrido)|110|25|0|1|1 lata:52
+Atún en aceite (lata, escurrido)|190|26|0|9|1 lata:52
+Salmón (crudo)|200|20|0|13|1 filete:150
+Merluza (cruda)|75|16|0|1|1 filete:150
+Bacalao fresco (crudo)|80|18|0|0.7|1 filete:150
+Dorada (cruda)|120|20|0|4.5|1 ración:200
+Sardinas en aceite (lata)|210|24|0|12|1 lata:85
+Caballa en aceite (lata)|230|22|0|16|1 lata:85
+Gambas / langostinos (cocidos)|100|22|0|1.5|1 ración:100
+Mejillones (cocidos)|170|24|7|4.5|1 ración:100
+Surimi / palitos de cangrejo|100|8|15|1|1 palito:15
+Huevo entero|143|12.6|0.7|9.5|1 huevo:55;2 huevos:110
+Clara de huevo|52|11|0.7|0.2|1 clara:33
+Tortilla francesa (1 huevo)|180|12|0.5|14|1 tortilla:60
+Leche entera|63|3.1|4.7|3.6|1 vaso:250
+Leche semidesnatada|46|3.2|4.8|1.6|1 vaso:250
+Leche desnatada|35|3.4|4.9|0.2|1 vaso:250
+Bebida de avena|45|1|7|1.5|1 vaso:250
+Bebida de soja sin azúcar|33|3.3|0.5|1.8|1 vaso:250
+Yogur natural|61|3.5|4.7|3.3|1 yogur:125
+Yogur natural desnatado|40|4.3|5.5|0.2|1 yogur:125
+Yogur griego natural|130|6|4|10|1 yogur:125
+Skyr natural|62|10.5|4|0.2|1 tarrina:150
+Yogur proteico (tipo +Proteínas)|65|10|5|0.3|1 yogur:200
+Queso fresco batido 0 %|46|8|3.5|0.1|1 tarrina:250
+Queso fresco tipo Burgos|175|12|3|13|1 ración:60
+Queso fresco tipo Burgos 0 %|85|13|4|1|1 ración:60
+Queso curado|400|26|0.5|33|1 loncha:20
+Queso semicurado|370|24|0.5|30|1 loncha:20
+Queso en lonchas (sándwich)|290|18|3|23|1 loncha:20
+Mozzarella|250|18|2.5|19|1 bola:125
+Requesón|100|11|3.5|4.5|1 ración:100
+Queso rallado / parmesano|400|33|0|29|1 cucharada:10
+Kéfir|60|3.5|4.5|3|1 vaso:200
+Mantequilla|740|0.7|0.6|82|1 cucharadita:5
+Nata para cocinar|190|2.5|4|18|1 cucharada:15
+Arroz blanco (crudo)|360|7|79|0.6|1 ración:80
+Arroz blanco (cocido)|130|2.7|28|0.3|1 plato:200
+Arroz integral (crudo)|360|7.5|76|2.7|1 ración:80
+Arroz integral (cocido)|123|2.7|25.6|1|1 plato:200
+Pasta (cruda)|355|12.5|72|1.5|1 ración:80
+Pasta (cocida)|158|5.8|31|0.9|1 plato:200
+Pasta integral (cruda)|345|13|66|2.5|1 ración:80
+Copos de avena|375|13|60|7|medio vaso:40
+Pan blanco (barra)|265|9|51|3|1 rebanada:30;1/4 de barra:60
+Pan integral|245|10|42|3.5|1 rebanada:30
+Pan de molde blanco|265|8|48|4|1 rebanada:25
+Pan de molde integral|245|10|41|4|1 rebanada:25
+Biscotes / pan tostado|400|12|72|6|1 biscote:8
+Tortitas de arroz|385|8|80|3|1 tortita:8
+Tortilla de trigo (wrap)|300|8|50|7|1 tortilla:60
+Cuscús (crudo)|360|13|72|1.5|1 ración:70
+Quinoa (cruda)|370|14|64|6|1 ración:70
+Patata (cruda)|80|2|17|0.1|1 patata:200
+Patata cocida|85|2|18|0.1|1 patata:200
+Boniato (crudo)|86|1.6|20|0.1|1 boniato:250
+Patatas fritas caseras|250|3.5|32|12|1 ración:150
+Patatas fritas de bolsa|540|6|50|35|1 bolsa pequeña:40
+Cereales tipo corn flakes|375|7|84|0.9|1 bol:30
+Muesli|370|10|62|7|1 bol:50
+Harina de trigo|340|10|72|1.2|1 cucharada:10
+Garbanzos cocidos (bote)|125|7|17|2.5|medio bote:200
+Lentejas cocidas (bote)|100|7.5|15|0.5|medio bote:200
+Alubias cocidas (bote)|95|6.5|13|0.5|medio bote:200
+Garbanzos secos|360|19|55|6|1 ración:70
+Lentejas secas|340|24|50|1.5|1 ración:70
+Hummus|250|7|12|19|1 cucharada:20
+Tofu|120|13|2|7|1 ración:100
+Edamame|120|12|9|5|1 ración:100
+Lechuga|15|1.3|1.5|0.2|1 plato:80
+Mezcla de hojas para ensalada|18|1.5|2|0.3|1 bolsa:125
+Tomate|18|0.9|3.5|0.2|1 tomate:150
+Cebolla|38|1.2|8|0.1|1 cebolla:150
+Pimiento rojo|30|1|6|0.3|1 pimiento:150
+Pimiento verde|20|0.9|4|0.2|1 pimiento:120
+Calabacín|17|1.2|3|0.3|1 calabacín:250
+Berenjena|24|1|5.5|0.2|1 berenjena:300
+Zanahoria|38|0.9|8|0.2|1 zanahoria:80
+Brócoli|34|2.8|5|0.4|1 ración:200
+Espinacas|23|2.9|1.5|0.4|1 ración:150
+Champiñones|22|3|1.5|0.3|1 ración:150
+Judías verdes|31|1.8|5|0.2|1 ración:200
+Pepino|13|0.6|2.5|0.1|1 pepino:250
+Coliflor|25|2|4|0.3|1 ración:200
+Espárragos verdes|20|2.2|2|0.1|1 manojo:250
+Aguacate|160|2|3|15|medio aguacate:80
+Ajo|120|6|25|0.5|1 diente:5
+Maíz dulce (lata)|85|3|16|1.2|1 lata pequeña:140
+Guisantes (congelados)|80|5.4|11|0.4|1 ración:100
+Tomate frito|80|1.5|11|3.5|1 cucharada:20
+Tomate triturado|25|1.2|4|0.2|1 ración:100
+Gazpacho|50|1|4|3.5|1 vaso:250
+Salmorejo|110|2.5|8|8|1 cuenco:250
+Plátano|90|1.2|20|0.3|1 plátano:120
+Manzana|52|0.3|12|0.2|1 manzana:150
+Naranja|45|0.9|9|0.2|1 naranja:150
+Mandarina|50|0.8|11|0.3|1 mandarina:70
+Pera|50|0.4|12|0.1|1 pera:150
+Fresas|32|0.7|6|0.3|1 ración:150
+Arándanos|57|0.7|12|0.3|1 puñado:50
+Kiwi|55|1|11|0.5|1 kiwi:75
+Uvas|70|0.7|16|0.2|1 racimo pequeño:100
+Melón|34|0.8|7.5|0.2|1 tajada:200
+Sandía|30|0.6|7|0.2|1 tajada:250
+Piña|50|0.5|11|0.1|1 rodaja:100
+Mango|60|0.8|14|0.4|medio mango:150
+Melocotón|40|0.9|9|0.3|1 melocotón:150
+Dátiles|280|2.5|66|0.4|1 dátil:8
+Pasas|300|3|70|0.5|1 puñado:30
+Aceite de oliva|900|0|0|100|1 cucharada:10;1 cucharadita:4
+Almendras|580|21|7|52|1 puñado:30
+Nueces|670|15|7|65|1 puñado:30
+Cacahuetes|590|26|10|49|1 puñado:30
+Crema de cacahuete|600|25|14|50|1 cucharada:15
+Anacardos|590|18|27|46|1 puñado:30
+Pipas de girasol peladas|590|21|12|51|1 puñado:25
+Semillas de chía|490|17|8|31|1 cucharada:12
+Aceitunas|145|1|1|15|10 aceitunas:40
+Mayonesa|680|1|1|75|1 cucharada:15
+Chocolate negro 70 %|570|8|34|42|1 onza:10
+Café solo|2|0.1|0.3|0|1 taza:50
+Café con leche (semidesnatada)|35|2.2|3.3|1.1|1 taza:200
+Azúcar|400|0|100|0|1 sobre:8
+Miel|320|0.3|80|0|1 cucharada:20
+Mermelada|250|0.4|60|0.1|1 cucharada:20
+Cacao soluble azucarado|380|6|78|3|1 cucharada:15
+Proteína whey en polvo|390|78|7|5|1 cacito:30
+Zumo de naranja|45|0.7|10|0.2|1 vaso:200
+Refresco de cola|42|0|10.6|0|1 lata:330
+Refresco de cola zero|0.3|0|0|0|1 lata:330
+Cerveza|43|0.5|3.6|0|1 caña:200;1 tercio:330
+Cerveza sin alcohol|25|0.3|5|0|1 tercio:330
+Vino tinto|85|0.1|2.6|0|1 copa:150
+Galletas María|440|7|74|12|1 galleta:6
+Barrita de cereales|400|6|68|11|1 barrita:25
+Croissant|410|8|45|21|1 croissant:60
+Magdalena|450|6|52|24|1 magdalena:30
+Helado|200|3.5|24|10|1 bola:60
+Tortilla de patatas|200|6|14|13|1 pincho:120
+Paella mixta|160|8|20|5|1 plato:350
+Lentejas estofadas (plato)|100|6|12|3|1 plato:350
+Ensaladilla rusa|190|4|9|15|1 ración:150
+Croquetas de jamón|260|8|22|16|1 croqueta:35
+Pizza margarita|260|11|32|10|1 porción:110;1 pizza:400
+Macarrones con tomate|150|5|25|3|1 plato:300
+Sándwich mixto|270|13|28|12|1 sándwich:120
+Hamburguesa completa (con pan)|250|13|22|12|1 hamburguesa:220
+`.trim().split("\n").map(l => {
+  const [name, k, p, c, f, por] = l.split("|");
+  return {name, k:+k, p:+p, c:+c, f:+f, por:(por || "").split(";").filter(Boolean).map(x => { const i = x.lastIndexOf(":"); return [x.slice(0, i), +x.slice(i + 1)]; })};
+});
+const norm = t => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+FOOD_DATA.forEach(f => f.key = norm(f.name));
+let foodSel = null;
+const recentFoods = () => { try{ return JSON.parse(localStorage.getItem("pym.recentFoods") || "[]"); }catch(e){ return []; } };
+function pushRecent(name){ try{ const r = [name, ...recentFoods().filter(n => n !== name)].slice(0, 10); localStorage.setItem("pym.recentFoods", JSON.stringify(r)); }catch(e){} }
+function searchFoods(q){
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return FOOD_DATA.filter(f => words.every(w => f.key.includes(w)))
+    .sort((a, b) => (b.key.startsWith(words[0]) - a.key.startsWith(words[0])) || a.name.length - b.name.length).slice(0, 25);
+}
+function openFoodPanel(){
+  $("manualForm").hidden = true;
+  const p = $("foodPanel"); p.hidden = false; foodSel = null; $("foodQ").value = ""; renderFoodResults(); $("foodQ").focus();
+}
+function renderFoodResults(){
+  const box = $("foodRes"), q = $("foodQ").value.trim(); box.replaceChildren(); $("foodPick").hidden = true; box.hidden = false;
+  let list = searchFoods(q), title = "";
+  if (!q){ list = recentFoods().map(n => FOOD_DATA.find(f => f.name === n)).filter(Boolean); title = list.length ? "Usados hace poco" : ""; }
+  if (title) box.append(el("span",{class:"label", text:title}));
+  if (q && !list.length) box.append(el("p",{class:"small muted", text:"No está en la lista. Prueba con otra palabra, usa «A mano» o la foto con IA."}));
+  if (!q && !list.length) box.append(el("p",{class:"small muted", text:"Escribe un alimento: arroz, pollo, yogur, plátano…"}));
+  list.forEach(f => box.append(el("button",{type:"button", class:"foodrow", onclick:() => pickFood(f)},
+    el("span",{class:"foodname", text:f.name}), el("span",{class:"num small muted", text:`${fmt(f.k)} kcal · P ${String(f.p).replace(".", ",")} /100 g`}))));
+}
+function pickFood(f){
+  foodSel = f; $("foodRes").hidden = true; const pk = $("foodPick"); pk.hidden = false;
+  $("foodName").textContent = f.name;
+  const chips = $("foodPor"); chips.replaceChildren();
+  [...f.por, ["100 g", 100]].forEach(([lbl, g]) => chips.append(el("button",{type:"button", class:"chipbtn", text:`${lbl} (${fmt(g)} g)`, onclick:() => { $("foodG").value = g; foodPreview(); }})));
+  $("foodG").value = f.por[0]?.[1] || 100; foodPreview(); $("foodG").focus();
+}
+function foodPreview(){
+  if (!foodSel) return;
+  const g = Math.max(0, num($("foodG").value) || 0), m = g / 100, f = foodSel;
+  $("foodPrev").textContent = `${fmt(f.k*m)} kcal · P ${fmt(f.p*m)} g · C ${fmt(f.c*m)} g · G ${fmt(f.f*m)} g`;
+}
+$("foodBtn").onclick = () => { const p = $("foodPanel"); if (!p.hidden){ p.hidden = true; return; } openFoodPanel(); };
+$("foodQ").addEventListener("input", renderFoodResults);
+$("foodG").addEventListener("input", foodPreview);
+$("foodBack").onclick = () => { foodSel = null; renderFoodResults(); $("foodQ").focus(); };
+$("foodClose").onclick = () => { $("foodPanel").hidden = true; };
+$("foodAdd").onclick = () => {
+  const f = foodSel, g = num($("foodG").value);
+  if (!f || !g || g <= 0){ toast("Pon los gramos"); return; }
+  const m = g / 100;
+  items.push({id: uid(), name: `${f.name}`, g: r0(g), kcal: r0(f.k*m), p: r1(f.p*m), c: r1(f.c*m), f: r1(f.f*m), meal: $("foodMeal").value});
+  pushRecent(f.name); saveDay(); toast(`Añadido: ${fmt(g)} g de ${f.name.toLowerCase()}`);
+  foodSel = null; $("foodQ").value = ""; renderFoodResults(); $("foodQ").focus();
+};
+$("foodFromPhoto").onclick = () => { go("hoy"); openFoodPanel(); };
 
 /* ---------- menú y recetas ---------- */
 const DISH_SCHEMA = {type:"object", additionalProperties:false, required:["dishes","note"], properties:{
@@ -1786,7 +2033,7 @@ window.addEventListener("error", e => toast("Algo ha fallado: " + String(e.messa
 window.addEventListener("unhandledrejection", e => { const r = e.reason; if (r?.code === "cancelled") return; toast("Algo ha fallado: " + String(r?.message || r?.code || r).slice(0, 80)); });
 
 /* ---------- arranque ---------- */
-fillMealSelect($("mfMeal")); fillMealSelect($("resMeal")); fillMealSelect($("fridgeMeal")); fillForm(EXAMPLE);
+fillMealSelect($("mfMeal")); fillMealSelect($("resMeal")); fillMealSelect($("fridgeMeal")); fillMealSelect($("foodMeal")); fillForm(EXAMPLE);
 const h0 = location.hash.slice(1); go(["hoy","foto","menu","entreno","plan"].includes(h0) ? h0 : "hoy");
 try{ const dr = JSON.parse(localStorage.getItem("pym.draft") || "null"); if (dr?.date === todayIso()) draft = dr; }catch(e){}
 renderPlan(); renderTrain(); renderHoy(); renderApiCard();
