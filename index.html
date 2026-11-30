@@ -21,15 +21,15 @@
 </script>
 <title>Plato y Músculo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: columna de app móvil (máx. 560px), cabecera de fecha, contenido por pestañas y barra inferior fija. */
 :root{
   --bg:#F3F5EF; --surface:#FFFFFF; --surface-2:#E8ECE2; --ink:#18211B; --muted:#5C6A60; --line:#D5DBCD;
   --accent:#2E6B45; --accent-ink:#FFFFFF; --accent-soft:#DCEBDF;
   --prot:#C8492F; --carb:#C98A12; --fat:#3A66AC; --warn:#A5531A; --bad:#B3261E;
-  --display:"Bricolage Grotesque", "Inter", system-ui, sans-serif;
-  --body:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display:"Archivo", "Arial Narrow", system-ui, sans-serif;
+  --body:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
   --r:14px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -277,6 +277,45 @@ details summary{cursor:pointer;font-weight:600;font-size:.88rem;color:var(--acce
 .scanframe{position:absolute;left:10%;right:10%;top:32%;bottom:32%;border:3px solid rgba(255,255,255,.9);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
 .nutri{flex-shrink:0;font-size:.72rem;font-weight:800;padding:3px 8px;border-radius:6px;color:#fff;background:#888}
 .nutri.n-a{background:#038141}.nutri.n-b{background:#85bb2f}.nutri.n-c{background:#e5a800;color:#1a1300}.nutri.n-d{background:#e67e00}.nutri.n-e{background:#e63e11}
+/* Estilo «etiqueta nutricional»: títulos estrechos y gruesos, reglas negras, menos redondeo. */
+h1{font-stretch:72%;font-weight:900;letter-spacing:-.005em;text-transform:uppercase;font-size:1.5rem;line-height:1}
+header.top{flex-wrap:wrap;row-gap:8px}
+header.top .brand{min-width:0}
+h2{font-stretch:82%;font-weight:800;text-transform:uppercase;letter-spacing:.01em;font-size:1.2rem}
+h3{font-stretch:90%;font-weight:700}
+.card{border-radius:8px}
+.card > h2:first-child,.card > .top:first-child{padding-bottom:8px;border-bottom:3px solid var(--ink)}
+.btn{border-radius:8px}
+.big,.kcal,.target .kcal,.mstat b,.mcell b,.mcell .mval,.mcell b{font-family:var(--display);font-stretch:80%}
+.ring .big{font-weight:900}
+.target .kcal{font-weight:900}
+.seg{border-radius:8px}
+.seg button{border-radius:6px}
+/* pestaña Añadir */
+.addhead{display:flex;flex-direction:column;gap:6px;padding-bottom:12px;border-bottom:8px solid var(--ink)}
+.eyebrow{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.addtitle{font-family:var(--display);font-size:2.4rem;line-height:.95;font-weight:900;font-stretch:72%;text-transform:uppercase;letter-spacing:-.01em}
+.mealseg{display:grid;grid-template-columns:repeat(4,1fr);border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:6px}
+.mealseg button{border:none;background:var(--surface);color:var(--ink);font:inherit;font-size:.82rem;font-weight:700;padding:10px 2px;cursor:pointer;min-width:0}
+.mealseg button + button{border-left:1px solid var(--ink)}
+.mealseg button[aria-checked="true"]{background:var(--ink);color:var(--bg)}
+.addlist{display:flex;flex-direction:column}
+.opt{border-bottom:1px solid var(--ink)}
+.opt-h{display:grid;grid-template-columns:46px 1fr 20px;gap:14px;align-items:center;width:100%;padding:16px 2px;border:none;background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.opt-ic{width:46px;height:46px;border-radius:6px;display:grid;place-items:center;color:#fff}
+.opt-ic svg{width:24px;height:24px}
+.ic-foto{background:var(--accent);color:var(--accent-ink)}
+.ic-scan{background:var(--ink);color:var(--bg)}
+.ic-buscar{background:var(--carb);color:#1a1300}
+.ic-mano{background:var(--fat);color:#fff}
+.opt-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.opt-t b{font-family:var(--display);font-stretch:85%;font-weight:800;font-size:1.15rem;text-transform:uppercase;letter-spacing:.01em}
+.opt-t small{color:var(--muted);font-size:.85rem;line-height:1.35}
+.opt-arr{width:10px;height:10px;border-right:2.5px solid var(--ink);border-bottom:2.5px solid var(--ink);transform:rotate(-45deg);justify-self:center;transition:transform .2s}
+.opt.open .opt-arr{transform:rotate(45deg)}
+.opt-b{display:flex;flex-direction:column;gap:12px;padding:0 0 18px}
+.opt-b .foodpanel{padding:0;background:none}
+@media (prefers-reduced-motion:reduce){.opt-arr{transition:none}}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -320,50 +359,7 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
     </div>
 
     <div class="card">
-      <h2>Comidas</h2>
-      <div class="addbar">
-        <button class="btn small" id="foodBtn" type="button">Buscar</button>
-        <button class="btn small" id="scanBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>Escanear</button>
-        <button class="btn small ghost" id="manualBtn" type="button">A mano</button>
-      </div>
-      <div id="scanPanel" class="foodpanel" hidden>
-        <div id="scanCam" class="scancam" hidden><video id="scanVideo" playsinline muted autoplay></video><span class="scanframe" aria-hidden="true"></span></div>
-        <p class="status" id="scanStatus" hidden></p>
-        <div class="field"><label for="scanCode">O escribe los números del código</label>
-          <div class="row-actions" style="flex-wrap:nowrap"><input id="scanCode" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej. 8410000000000"><button class="btn small" id="scanGo" type="button">Buscar</button></div></div>
-        <div id="scanResult" style="display:flex;flex-direction:column;gap:10px"></div>
-        <button class="linkbtn" id="scanClose" type="button">Cerrar escáner</button>
-        <p class="fine">Datos de Open Food Facts, una base abierta hecha por voluntarios: revisa que coincidan con la etiqueta. Cada producto escaneado se guarda en «Mis alimentos».</p>
-      </div>
-      <div id="foodPanel" class="foodpanel" hidden>
-        <div class="field"><label for="foodQ">Buscar alimento</label><input id="foodQ" type="search" autocomplete="off" placeholder="Ej. arroz, pechuga, yogur griego, plátano"><span class="hint">Lo que apuntes con «A mano» se guarda aquí como «Mío».</span></div>
-        <div id="foodRes" class="foodres"></div>
-        <div id="foodPick" hidden style="display:flex;flex-direction:column;gap:10px">
-          <h3 id="foodName"></h3>
-          <div id="foodPor" class="chips"></div>
-          <div class="grid2">
-            <div class="field"><label for="foodG" id="foodGLbl">Gramos</label><input id="foodG" type="number" min="1" inputmode="decimal"></div>
-            <div class="field"><label for="foodMeal">Comida</label><select id="foodMeal"></select></div>
-          </div>
-          <p class="small num" id="foodPrev"></p>
-          <div class="row-actions"><button class="btn" id="foodAdd" type="button">Añadir</button><button class="btn ghost" id="foodBack" type="button">Buscar otro</button></div>
-        </div>
-        <button class="linkbtn" id="foodClose" type="button">Cerrar buscador</button>
-        <p class="fine">Valores aproximados de tablas de composición (BEDCA/USDA). Para productos concretos, mira la etiqueta y usa «A mano».</p>
-      </div>
-      <form id="manualForm" hidden style="display:flex;flex-direction:column;gap:10px">
-        <div class="field"><label for="mfName">Alimento</label><input id="mfName" required placeholder="Ej. Yogur griego 150 g"></div>
-        <div class="grid2" style="grid-template-columns:repeat(4,1fr)">
-          <div class="field"><label for="mfK">kcal</label><input id="mfK" type="number" min="0" inputmode="decimal" required></div>
-          <div class="field"><label for="mfP">Prot.</label><input id="mfP" type="number" min="0" step="0.1" inputmode="decimal"></div>
-          <div class="field"><label for="mfC">Carb.</label><input id="mfC" type="number" min="0" step="0.1" inputmode="decimal"></div>
-          <div class="field"><label for="mfF">Grasa</label><input id="mfF" type="number" min="0" step="0.1" inputmode="decimal"></div>
-        </div>
-        <div class="field"><label for="mfG">Cantidad en gramos <span class="muted">(opcional)</span></label><input id="mfG" type="number" min="1" inputmode="decimal" placeholder="Ej. 150"><span class="hint">Si la pones, al reutilizarlo podrás elegir otros gramos y la app recalcula.</span></div>
-        <input type="hidden" id="mfCode" value="">
-        <label class="small remember" for="mfSave"><input type="checkbox" id="mfSave" checked> Guardar en «Mis alimentos» para buscarlo después</label>
-        <div class="row-actions"><select id="mfMeal" aria-label="Comida"></select><button class="btn" type="submit">Añadir</button></div>
-      </form>
+      <div class="top"><h2>Comidas</h2><button class="btn small" id="addGo" type="button">+ Añadir comida</button></div>
       <div id="meals" style="display:flex;flex-direction:column;gap:14px"></div>
     </div>
 
@@ -375,9 +371,16 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
   </section>
 
   <!-- FOTO -->
-  <section id="view-foto" data-view="foto" hidden style="display:flex;flex-direction:column;gap:16px">
-    <div class="card">
-      <h2>Escanear comida</h2>
+  <section id="view-foto" data-view="foto" hidden style="display:flex;flex-direction:column;gap:18px">
+    <header class="addhead">
+      <span class="eyebrow" id="addDay">Se apunta en: hoy</span>
+      <h2 class="addtitle">Añadir comida</h2>
+      <div class="mealseg" role="radiogroup" aria-label="¿Qué comida es?"><button type="button" role="radio" data-meal="desayuno" aria-checked="false">Desayuno</button><button type="button" role="radio" data-meal="comida" aria-checked="false">Comida</button><button type="button" role="radio" data-meal="merienda" aria-checked="false">Merienda</button><button type="button" role="radio" data-meal="cena" aria-checked="false">Cena</button></div>
+    </header>
+    <div class="addlist">
+      <section class="opt" data-opt="foto">
+        <button class="opt-h" type="button" aria-expanded="false" aria-controls="opt-foto"><span class="opt-ic ic-foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span class="opt-t"><b>Foto del plato</b><small>Platos cocinados o de restaurante. La IA estima gramos y macros.</small></span><span class="opt-arr" aria-hidden="true"></span></button>
+        <div class="opt-b" id="opt-foto" hidden>
       <p class="small muted">Haz una foto al plato desde arriba, con los cubiertos o la mano a la vista para que se pueda estimar el tamaño.</p>
       <div class="drop" id="drop">
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="color:var(--muted)"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
@@ -392,10 +395,61 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
       <div class="field"><label for="hint">Detalles que la foto no muestra <span class="muted">(opcional)</span></label>
         <textarea id="hint" placeholder="Ej. frito en aceite de oliva, pechuga de 200 g, salsa de yogur. Sin foto, describe aquí lo que comiste."></textarea></div>
       <button class="btn" id="analyzeBtn">Calcular calorías</button>
-      <button class="btn ghost" id="foodFromPhoto" type="button">Sin IA: buscar el alimento en la lista</button>
-      <button class="btn ghost" id="scanFromPhoto" type="button">Escanear código de barras</button>
       <button class="btn ghost" id="cancelBtn" type="button" hidden>Cancelar</button>
       <div class="status" id="aiStatus" hidden></div>
+        </div>
+      </section>
+      <section class="opt" data-opt="scan">
+        <button class="opt-h" type="button" aria-expanded="false" aria-controls="opt-scan"><span class="opt-ic ic-scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></span><span class="opt-t"><b>Escanear código</b><small>Productos envasados. Datos de la etiqueta real.</small></span><span class="opt-arr" aria-hidden="true"></span></button>
+        <div class="opt-b" id="opt-scan" hidden>
+      <div id="scanPanel" class="foodpanel">
+        <div id="scanCam" class="scancam" hidden><video id="scanVideo" playsinline muted autoplay></video><span class="scanframe" aria-hidden="true"></span></div>
+        <p class="status" id="scanStatus" hidden></p>
+        <div class="field"><label for="scanCode">O escribe los números del código</label>
+          <div class="row-actions" style="flex-wrap:nowrap"><input id="scanCode" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej. 8410000000000"><button class="btn small" id="scanGo" type="button">Buscar</button></div></div>
+        <div id="scanResult" style="display:flex;flex-direction:column;gap:10px"></div>
+        <p class="fine">Datos de Open Food Facts, una base abierta hecha por voluntarios: revisa que coincidan con la etiqueta. Cada producto escaneado se guarda en «Mis alimentos».</p>
+      </div>
+        </div>
+      </section>
+      <section class="opt" data-opt="buscar">
+        <button class="opt-h" type="button" aria-expanded="false" aria-controls="opt-buscar"><span class="opt-ic ic-buscar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></span><span class="opt-t"><b>Buscar alimento</b><small>Fruta, arroz, pollo… y tus alimentos guardados.</small></span><span class="opt-arr" aria-hidden="true"></span></button>
+        <div class="opt-b" id="opt-buscar" hidden>
+      <div id="foodPanel" class="foodpanel">
+        <div class="field"><label for="foodQ">Buscar alimento</label><input id="foodQ" type="search" autocomplete="off" placeholder="Ej. arroz, pechuga, yogur griego, plátano"><span class="hint">Lo que apuntes con «A mano» se guarda aquí como «Mío».</span></div>
+        <div id="foodRes" class="foodres"></div>
+        <div id="foodPick" hidden style="display:flex;flex-direction:column;gap:10px">
+          <h3 id="foodName"></h3>
+          <div id="foodPor" class="chips"></div>
+          <div class="grid2">
+            <div class="field"><label for="foodG" id="foodGLbl">Gramos</label><input id="foodG" type="number" min="1" inputmode="decimal"></div>
+            <div class="field" hidden><label for="foodMeal">Comida</label><select id="foodMeal"></select></div>
+          </div>
+          <p class="small num" id="foodPrev"></p>
+          <div class="row-actions"><button class="btn" id="foodAdd" type="button">Añadir</button><button class="btn ghost" id="foodBack" type="button">Buscar otro</button></div>
+        </div>
+        <p class="fine">Valores aproximados de tablas de composición (BEDCA/USDA). Para productos concretos, mira la etiqueta y usa «A mano».</p>
+      </div>
+        </div>
+      </section>
+      <section class="opt" data-opt="mano">
+        <button class="opt-h" type="button" aria-expanded="false" aria-controls="opt-mano"><span class="opt-ic ic-mano"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></span><span class="opt-t"><b>A mano</b><small>Copia los valores de una etiqueta. Se guarda para la próxima vez.</small></span><span class="opt-arr" aria-hidden="true"></span></button>
+        <div class="opt-b" id="opt-mano" hidden>
+      <form id="manualForm" style="display:flex;flex-direction:column;gap:10px">
+        <div class="field"><label for="mfName">Alimento</label><input id="mfName" required placeholder="Ej. Yogur griego 150 g"></div>
+        <div class="grid2" style="grid-template-columns:repeat(4,1fr)">
+          <div class="field"><label for="mfK">kcal</label><input id="mfK" type="number" min="0" inputmode="decimal" required></div>
+          <div class="field"><label for="mfP">Prot.</label><input id="mfP" type="number" min="0" step="0.1" inputmode="decimal"></div>
+          <div class="field"><label for="mfC">Carb.</label><input id="mfC" type="number" min="0" step="0.1" inputmode="decimal"></div>
+          <div class="field"><label for="mfF">Grasa</label><input id="mfF" type="number" min="0" step="0.1" inputmode="decimal"></div>
+        </div>
+        <div class="field"><label for="mfG">Cantidad en gramos <span class="muted">(opcional)</span></label><input id="mfG" type="number" min="1" inputmode="decimal" placeholder="Ej. 150"><span class="hint">Si la pones, al reutilizarlo podrás elegir otros gramos y la app recalcula.</span></div>
+        <input type="hidden" id="mfCode" value="">
+        <label class="small remember" for="mfSave"><input type="checkbox" id="mfSave" checked> Guardar en «Mis alimentos» para buscarlo después</label>
+        <select id="mfMeal" aria-label="Comida" hidden></select><button class="btn" type="submit">Añadir</button>
+      </form>
+        </div>
+      </section>
     </div>
 
     <div class="card" id="resultCard" hidden>
@@ -404,7 +458,7 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
       <p class="small"><b>Revisa y guarda:</b> ajusta los gramos si los conoces y pulsa «Añadir al diario» para sumarlo a tu día.</p>
       <div class="res" id="resList"></div>
       <div class="totals num" id="resTotals"></div>
-      <div class="field"><label for="resMeal">¿En qué comida lo apunto?</label><select id="resMeal"></select></div>
+      <div class="field" hidden><label for="resMeal">¿En qué comida lo apunto?</label><select id="resMeal"></select></div>
       <button class="btn" id="addResBtn" type="button">Añadir al diario</button>
     </div>
   </section>
@@ -577,7 +631,7 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
 <nav class="tabs" aria-label="Secciones">
   <div class="in">
     <button data-tab="hoy" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>Hoy</button>
-    <button data-tab="foto" class="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto</button>
+    <button data-tab="foto" class="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>Añadir</button>
     <button data-tab="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11h16a8 8 0 0 1-16 0zM3 11h18M9 7c0-1.5 1-2 1-3.5M14 7c0-1.5 1-2 1-3.5"/></svg>Menú</button>
     <button data-tab="entreno"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h18M6 8v8M18 8v8M3.5 10v4M20.5 10v4"/></svg>Entreno</button>
     <button data-tab="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 20V10M12 20V4M18 20v-7"/></svg>Mi plan</button>
@@ -769,8 +823,7 @@ function renderHoy(){
   if (!items.length){
     box.append(el("div",{class:"empty"},
       el("b",{text: curDay === todayIso() ? "Aún no has apuntado nada hoy" : "Sin comidas este día"}),
-      el("span",{class:"small muted",text:"Haz una foto a tu plato y la app calcula calorías y macros."}),
-      el("button",{class:"btn small",onclick:()=>go("foto"),text:"Hacer foto"})));
+      el("span",{class:"small muted",text:"Pulsa «+ Añadir comida» para hacer una foto al plato, escanear un envase o buscar el alimento."})));
     return;
   }
   for (const [mk, ml] of MEALS){
@@ -810,7 +863,7 @@ function fillMealSelect(sel){
   sel.replaceChildren(...MEALS.map(([v,l]) => el("option",{value:v,text:l})));
   const h = new Date().getHours(); sel.value = h < 11 ? "desayuno" : h < 16 ? "comida" : h < 20 ? "merienda" : "cena";
 }
-$("manualBtn").onclick = () => { $("foodPanel").hidden = true; stopScan(); $("scanPanel").hidden = true; const f = $("manualForm"); f.hidden = !f.hidden; if (!f.hidden){ f.style.display = "flex"; $("mfName").focus(); } };
+$("addGo").onclick = () => go("foto");
 $("manualForm").addEventListener("submit", e => {
   e.preventDefault();
   const name = $("mfName").value.trim() || "Alimento", k = num($("mfK").value)||0, p = num($("mfP").value)||0, c = num($("mfC").value)||0, f = num($("mfF").value)||0, g = num($("mfG").value);
@@ -820,7 +873,7 @@ $("manualForm").addEventListener("submit", e => {
     ? {name, k: r1(k*100/g), p: r1(p*100/g), c: r1(c*100/g), f: r1(f*100/g), por: [["1 ración", r0(g)]], ...($("mfCode").value ? {code: $("mfCode").value} : {})}
     : {name, unit: true, k, p, c, f, por: [], ...($("mfCode").value ? {code: $("mfCode").value} : {})});
   $("mfCode").value = "";
-  e.target.reset(); $("mfSave").checked = true; fillMealSelect($("mfMeal")); e.target.hidden = true; saveDay(); toast(keep ? "Añadido y guardado en «Mis alimentos»" : "Añadido");
+  e.target.reset(); $("mfSave").checked = true; fillMealSelect($("mfMeal")); setAddMeal(addMeal); saveDay(); toast(keep ? "Añadido y guardado en «Mis alimentos»" : "Añadido");
 });
 $("prevDay").onclick = () => { curDay = shift(curDay,-1); loadDay(); };
 $("nextDay").onclick = () => { if (curDay < todayIso()){ curDay = shift(curDay,1); loadDay(); } };
@@ -1048,7 +1101,6 @@ $("addResBtn").onclick = async () => {
     const meal = $("resMeal").value || "comida", sel = result.filter(r => r.on);
     if (!sel.length){ toast("Marca al menos un alimento"); return; }
     btn.disabled = true;
-    if (curDay !== todayIso()){ curDay = todayIso(); items = await store.getDay(curDay); }
     for (const r of sel){ const s = scaled(r); items.push({id:uid(), name:r.name, g:r0(r.g), kcal:r0(s.k), p:r1(s.p), c:r1(s.c), f:r1(s.f), meal}); }
     saveDay(); result = []; renderResult(); setPhoto(null); $("hint").value = ""; $("camInput").value = ""; $("galInput").value = ""; status("");
     toast("Añadido a " + (MEALS.find(m => m[0] === meal)?.[1] || meal).toLowerCase()); go("hoy");
@@ -1295,10 +1347,7 @@ function searchFoods(q){
   return allFoods().filter(f => words.every(w => f.key.includes(w)))
     .sort((a, b) => (!!b.mine - !!a.mine) || (b.key.startsWith(words[0]) - a.key.startsWith(words[0])) || a.name.length - b.name.length).slice(0, 25);
 }
-function openFoodPanel(){
-  $("manualForm").hidden = true; stopScan(); $("scanPanel").hidden = true;
-  const p = $("foodPanel"); p.hidden = false; foodSel = null; $("foodQ").value = ""; renderFoodResults(); $("foodQ").focus();
-}
+function openFoodPanel(){ openOpt("buscar"); }
 function renderFoodResults(){
   const box = $("foodRes"), q = $("foodQ").value.trim(); box.replaceChildren(); $("foodPick").hidden = true; box.hidden = false;
   let list = searchFoods(q), title = "";
@@ -1335,11 +1384,9 @@ function foodPreview(){
   const g = Math.max(0, num($("foodG").value) || 0), f = foodSel, m = f.unit ? g : g / 100;
   $("foodPrev").textContent = `${fmt(f.k*m)} kcal · P ${fmt(f.p*m)} g · C ${fmt(f.c*m)} g · G ${fmt(f.f*m)} g`;
 }
-$("foodBtn").onclick = () => { const p = $("foodPanel"); if (!p.hidden){ p.hidden = true; return; } openFoodPanel(); };
 $("foodQ").addEventListener("input", renderFoodResults);
 $("foodG").addEventListener("input", foodPreview);
 $("foodBack").onclick = () => { foodSel = null; renderFoodResults(); $("foodQ").focus(); };
-$("foodClose").onclick = () => { $("foodPanel").hidden = true; };
 $("foodAdd").onclick = () => {
   const f = foodSel, g = num($("foodG").value);
   if (!f || !g || g <= 0){ toast(f?.unit ? "Pon las raciones" : "Pon los gramos"); return; }
@@ -1348,7 +1395,6 @@ $("foodAdd").onclick = () => {
   pushRecent(f.name); saveDay(); toast(f.unit ? `Añadido: ${f.name}` : `Añadido: ${fmt(g)} g de ${f.name.toLowerCase()}`);
   foodSel = null; $("foodQ").value = ""; renderFoodResults(); $("foodQ").focus();
 };
-$("foodFromPhoto").onclick = () => { go("hoy"); openFoodPanel(); };
 
 /* ---------- escáner de código de barras (Open Food Facts) ---------- */
 const ZXING_URL = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
@@ -1426,7 +1472,7 @@ function notFound(code, p){
   const box = $("scanResult");
   box.append(el("p",{class:"small", text:`Código ${code}. Si lo apuntas a mano con los datos de la etiqueta, queda guardado con este código y la próxima vez saldrá al escanearlo.`}),
     el("button",{class:"btn", type:"button", text:"Apuntarlo a mano", onclick:() => {
-      $("scanPanel").hidden = true; const f = $("manualForm"); f.hidden = false; f.style.display = "flex";
+      openOpt("mano");
       $("mfName").value = (p?.product_name_es || p?.product_name || "").trim(); $("mfCode").value = code; $("mfSave").checked = true; $("mfName").focus();
     }}));
 }
@@ -1439,8 +1485,8 @@ function showProduct(f){
   const chips = el("div",{class:"chips"}); [...(f.por || []), ["100 g", 100]].forEach(([l, g]) => chips.append(el("button",{type:"button", class:"chipbtn", text:`${l} (${fmt(g)} g)`, onclick:() => { $("scanG").value = g; scanPrev(); }})));
   box.append(chips);
   const gi = el("input",{type:"number", id:"scanG", min:"1", inputmode:"decimal"}); gi.value = f.por?.[0]?.[1] || 100; gi.oninput = scanPrev;
-  const ms = el("select",{id:"scanMeal"}); fillMealSelect(ms);
-  box.append(el("div",{class:"grid2"}, el("div",{class:"field"}, el("label",{for:"scanG", text:"Gramos"}), gi), el("div",{class:"field"}, el("label",{for:"scanMeal", text:"Comida"}), ms)));
+  const ms = el("select",{id:"scanMeal", hidden:""}); fillMealSelect(ms); ms.value = addMeal || ms.value;
+  box.append(el("div",{class:"field"}, el("label",{for:"scanG", text:"Gramos"}), gi), ms);
   box.append(el("p",{class:"small num", id:"scanPrev"}));
   box.append(el("div",{class:"row-actions"}, el("button",{class:"btn", type:"button", text:"Añadir", onclick: addScanned}), el("button",{class:"btn ghost", type:"button", text:"Escanear otro", onclick: startScan})));
   scanPrev();
@@ -1452,14 +1498,12 @@ function addScanned(){
   items.push({id: uid(), name: f.name, g: r0(g), kcal: r0(f.k*m), p: r1(f.p*m), c: r1(f.c*m), f: r1(f.f*m), meal: $("scanMeal").value});
   if (!f.fromMine) saveMyFood({name: f.name, k: f.k, p: f.p, c: f.c, f: f.f, por: f.por || [], code: f.code});
   pushRecent(f.name); saveDay(); toast(`Añadido: ${fmt(g)} g de ${f.name}`);
-  $("scanResult").replaceChildren(); $("scanCode").value = ""; scanProd = null; $("scanPanel").hidden = true;
+  $("scanCode").value = ""; scanProd = null; scanMsg("");
+  $("scanResult").replaceChildren(el("p",{class:"small", text:`Añadido: ${f.name}.`}), el("button",{class:"btn ghost", type:"button", text:"Escanear otro", onclick: startScan}));
 }
-function openScan(){ $("foodPanel").hidden = true; $("manualForm").hidden = true; $("scanPanel").hidden = false; $("scanCode").value = ""; startScan(); }
-$("scanBtn").onclick = () => { if (!$("scanPanel").hidden){ stopScan(); $("scanPanel").hidden = true; return; } openScan(); };
-$("scanClose").onclick = () => { stopScan(); $("scanPanel").hidden = true; };
+function openScan(){ openOpt("scan"); }
 $("scanGo").onclick = () => { const c = $("scanCode").value.replace(/\D/g, ""); if (c.length < 8){ toast("El código tiene 8 o 13 números"); return; } stopScan(); lookupCode(c); };
 $("scanCode").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("scanGo").click(); } });
-$("scanFromPhoto").onclick = () => { go("hoy"); openScan(); };
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopScan(); });
 
 /* ---------- menú y recetas ---------- */
@@ -2319,7 +2363,8 @@ function go(v){
   document.querySelectorAll("[data-view]").forEach(s => { s.hidden = s.dataset.view !== v; });
   document.querySelectorAll("[data-tab]").forEach(b => b.dataset.tab === v ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   $("datebar").style.visibility = v === "hoy" ? "visible" : "hidden";
-  if (v !== "hoy" && typeof stopScan === "function") stopScan();
+  if (v !== "foto" && typeof stopScan === "function") stopScan();
+  if (v === "foto"){ $("addDay").textContent = "Se apunta en: " + dateName(curDay).toLowerCase(); if (!addMeal) setAddMeal(defaultMeal()); }
   if (v === "menu"){ renderMenu(); if (mView !== "hoy") setMView(mView); }
   if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
   window.scrollTo({top:0});
@@ -2329,12 +2374,36 @@ document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.datas
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["hoy","foto","menu","entreno","plan"].includes(h)) go(h); });
 
 $("toCal").onclick = () => { go("menu"); setMView("mes"); };
+/* ---------- pestaña Añadir: una comida elegida arriba y cuatro formas de apuntar ---------- */
+let addMeal = null;
+function defaultMeal(){ const h = new Date().getHours(); return h < 11 ? "desayuno" : h < 16 ? "comida" : h < 20 ? "merienda" : "cena"; }
+function setAddMeal(m){
+  addMeal = m;
+  ["resMeal","foodMeal","mfMeal","scanMeal"].forEach(id => { const x = $(id); if (x) x.value = m; });
+  document.querySelectorAll("[data-meal]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.meal === m)));
+}
+document.querySelectorAll("[data-meal]").forEach(b => b.onclick = () => setAddMeal(b.dataset.meal));
+function openOpt(name, toggle){
+  let opened = null;
+  document.querySelectorAll(".opt").forEach(o => {
+    const body = o.querySelector(".opt-b"), on = o.dataset.opt === name && !(toggle && !body.hidden);
+    body.hidden = !on; o.classList.toggle("open", on); o.querySelector(".opt-h").setAttribute("aria-expanded", String(on));
+    if (on) opened = name;
+  });
+  if (opened !== "scan") stopScan();
+  if (opened === "scan"){ $("scanCode").value = ""; startScan(); }
+  if (opened === "buscar"){ foodSel = null; $("foodQ").value = ""; renderFoodResults(); $("foodQ").focus(); }
+  if (opened === "mano") $("mfName").focus();
+  if (opened) setTimeout(() => document.querySelector(`.opt[data-opt="${opened}"]`)?.scrollIntoView({behavior:"smooth", block:"start"}), 30);
+}
+document.querySelectorAll(".opt-h").forEach(h => h.onclick = () => openOpt(h.closest(".opt").dataset.opt, true));
+
 /* ---------- avisar de errores inesperados en vez de quedarse parado ---------- */
 window.addEventListener("error", e => toast("Algo ha fallado: " + String(e.message || "error").slice(0, 80)));
 window.addEventListener("unhandledrejection", e => { const r = e.reason; if (r?.code === "cancelled") return; toast("Algo ha fallado: " + String(r?.message || r?.code || r).slice(0, 80)); });
 
 /* ---------- arranque ---------- */
-fillMealSelect($("mfMeal")); fillMealSelect($("resMeal")); fillMealSelect($("fridgeMeal")); fillMealSelect($("foodMeal")); fillForm(EXAMPLE);
+fillMealSelect($("mfMeal")); fillMealSelect($("resMeal")); fillMealSelect($("fridgeMeal")); fillMealSelect($("foodMeal")); setAddMeal(defaultMeal()); fillForm(EXAMPLE);
 const h0 = location.hash.slice(1); go(["hoy","foto","menu","entreno","plan"].includes(h0) ? h0 : "hoy");
 try{ const dr = JSON.parse(localStorage.getItem("pym.draft") || "null"); if (dr?.date === todayIso()) draft = dr; }catch(e){}
 renderPlan(); renderTrain(); renderHoy(); renderApiCard();
