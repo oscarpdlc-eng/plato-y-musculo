@@ -230,15 +230,33 @@ details summary{cursor:pointer;font-weight:600;font-size:.88rem;color:var(--acce
 .mhead{text-align:center;font-size:.72rem;font-weight:700;color:var(--muted)}
 .mcell{aspect-ratio:1/1.1;max-width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:inherit;font-size:.7rem;color:var(--ink);cursor:pointer;padding:0;min-width:0}
 .mcell b{font-size:.85rem}
-.mcell.today{border-color:var(--ink);border-width:2px}
-.mcell.good{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}
-.mcell.off{background:color-mix(in srgb,var(--warn) 22%,var(--surface))}
-.mcell.planned{background:var(--surface-2)}
+.mcell{position:relative;overflow:hidden}
+.mcell .mval{font-size:.66rem;font-weight:700;line-height:1.1}
+.mcell.istoday{border-color:var(--ink);border-width:2px}
+.mcell.sel{outline:2px solid var(--accent);outline-offset:1px}
+.mcell.good{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}
+.mcell.over{background:color-mix(in srgb,var(--prot) 24%,var(--surface))}
+.mcell.under{background:color-mix(in srgb,var(--fat) 24%,var(--surface))}
+.mcell.today,.mcell.planned{background:var(--surface-2)}
+.mbar{position:absolute;left:0;bottom:0;height:3px;background:var(--ink);opacity:.35}
+.pdot{width:6px;height:6px;border-radius:50%;background:var(--prot);display:inline-block}
+.mcell .pdot{position:absolute;top:4px;right:4px}
+.mstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mstat{display:flex;flex-direction:column;align-items:center;gap:0;padding:8px 4px;border-radius:10px;font-size:.72rem;text-align:center;background:var(--surface-2)}
+.mstat b{font-family:var(--display);font-size:1.3rem}
+.mstat.good{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}
+.mstat.over{background:color-mix(in srgb,var(--prot) 24%,var(--surface))}
+.mstat.under{background:color-mix(in srgb,var(--fat) 24%,var(--surface))}
+.mmsg{font-weight:700;padding:8px 10px;border-radius:10px;background:var(--surface-2)}
+.mmsg.good{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}
+.mmsg.over{background:color-mix(in srgb,var(--prot) 24%,var(--surface))}
+.mmsg.under{background:color-mix(in srgb,var(--fat) 24%,var(--surface))}
 .legend{display:flex;flex-wrap:wrap;gap:12px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .lg{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid var(--line)}
-.lg.good{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}
-.lg.off{background:color-mix(in srgb,var(--warn) 22%,var(--surface))}
+.lg.good{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}
+.lg.over{background:color-mix(in srgb,var(--prot) 24%,var(--surface))}
+.lg.under{background:color-mix(in srgb,var(--fat) 24%,var(--surface))}
 .lg.planned{background:var(--surface-2)}
 .foodpanel{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:12px;background:var(--bg)}
 .foodres{display:flex;flex-direction:column;max-height:340px;overflow-y:auto}
@@ -328,7 +346,8 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
     </div>
 
     <div class="card">
-      <div class="top"><h2>Últimos 7 días</h2><span class="small muted">línea = objetivo</span></div>
+      <div class="top"><h2>Últimos 7 días</h2><button class="btn small ghost" id="toCal" type="button">Ver calendario</button></div>
+      <span class="small muted">La línea discontinua es tu objetivo.</span>
       <div class="weekwrap"><div class="goalline" id="goalLine"></div><div class="week" id="week"></div></div>
     </div>
   </section>
@@ -372,7 +391,7 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
     <div class="seg" role="group" aria-label="Vista del menú">
       <button type="button" data-mview="hoy" aria-pressed="true">Hoy</button>
       <button type="button" data-mview="semana" aria-pressed="false">Semana</button>
-      <button type="button" data-mview="mes" aria-pressed="false">Mes</button>
+      <button type="button" data-mview="mes" aria-pressed="false">Calendario</button>
     </div>
     <div id="mHoy" style="display:flex;flex-direction:column;gap:16px">
     <div class="card"><h2>Lo que te falta hoy</h2><div id="remainBox" style="display:flex;flex-direction:column;gap:10px"></div></div>
@@ -433,11 +452,12 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
     <div id="mMes" hidden style="display:flex;flex-direction:column;gap:16px">
       <div class="card">
         <div class="top"><button class="iconbtn" id="mPrev" type="button" aria-label="Mes anterior">‹</button><h2 id="mLabel" style="text-align:center;flex:1">Mes</h2><button class="iconbtn" id="mNext" type="button" aria-label="Mes siguiente">›</button></div>
+        <div class="mstats" id="mStats"></div>
         <div class="mgrid" id="mGrid"></div>
-        <div class="legend small muted"><span><i class="lg good"></i>Cumplido (±10 %)</span><span><i class="lg off"></i>Fuera de objetivo</span><span><i class="lg planned"></i>Planificado o en curso</span></div>
-        <p class="small" id="mSummary"></p>
-        <p class="fine">Toca un día para abrir su semana. Las cifras son kcal (2,4k = 2.400 kcal).</p>
+        <div class="legend small muted"><span><i class="lg under"></i>Por debajo</span><span><i class="lg good"></i>En objetivo (±10 %)</span><span><i class="lg over"></i>Por encima</span><span><i class="lg planned"></i>Hoy / planificado</span><span><i class="pdot"></i>Proteína cumplida</span></div>
+        <p class="fine">La cifra de cada día es la diferencia con tu objetivo en kcal (✓ si estás dentro). Toca un día para ver el detalle.</p>
       </div>
+      <div class="card" id="mDetail" hidden></div>
     </div>
 
     <div class="card">
@@ -498,9 +518,20 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
     </form>
 
     <div class="card" id="apiCard" hidden>
-      <h2>Análisis de fotos</h2>
-      <p class="small muted">Fuera de Claude, la app analiza las fotos con tu clave de la API de Anthropic. Créala en console.anthropic.com → API Keys. Cada foto cuesta unos 2–3 céntimos y se cobra en esa cuenta.</p>
-      <div class="field"><label for="apiKeyInput">Clave de API</label><input id="apiKeyInput" type="password" autocomplete="off" placeholder="sk-ant-…"><span class="hint" id="apiKeyState">Se guarda solo en este móvil.</span></div>
+      <h2>IA para fotos y menús</h2>
+      <div class="seg" role="group" aria-label="Servicio de IA">
+        <button type="button" data-prov="gemini" aria-pressed="true">Gemini (gratis)</button>
+        <button type="button" data-prov="anthropic" aria-pressed="false">Claude (de pago)</button>
+      </div>
+      <div id="provGemini" class="small muted" style="display:flex;flex-direction:column;gap:6px">
+        <p>Crea una clave gratis: entra en <b>aistudio.google.com</b> con tu cuenta de Google → <b>Get API key</b> → <b>Create API key</b>, y cópiala aquí. Empieza por «AIza».</p>
+        <p>El plan gratuito tiene un límite de peticiones por minuto y por día; para unas cuantas fotos al día suele sobrar. En el plan gratuito, Google puede usar lo que envías (fotos incluidas) para mejorar sus productos.</p>
+      </div>
+      <p id="provAnthropic" class="small muted" hidden>Crea la clave en console.anthropic.com → API Keys. Cada foto cuesta unos 2–3 céntimos y se cobra en esa cuenta; pon un límite de gasto mensual.</p>
+      <div class="field"><label for="apiKeyInput" id="apiKeyLbl">Clave de Gemini</label><input id="apiKeyInput" type="password" autocomplete="off" placeholder="AIza…"><span class="hint" id="apiKeyState">Se guarda solo en este móvil.</span></div>
+      <details id="gModelBox"><summary>Avanzado</summary>
+        <div class="field" style="margin-top:8px"><label for="gModel">Modelo de Gemini</label><input id="gModel" type="text" autocomplete="off" placeholder="gemini-flash-latest"><span class="hint">Déjalo vacío para usar el modelo rápido más reciente. Cámbialo solo si Google retira ese nombre.</span></div>
+      </details>
       <div class="row-actions"><button class="btn" id="apiKeySave" type="button">Guardar clave</button><button class="btn ghost" id="apiKeyDel" type="button">Borrar clave</button></div>
     </div>
 
@@ -856,7 +887,9 @@ function toJpegBlob(file){
 }
 /* ---------- versión independiente: análisis con la API de Anthropic ---------- */
 const STANDALONE = !window.claude;
-const apiKey = () => { try{ return localStorage.getItem("pym.apikey") || ""; }catch(e){ return ""; } };
+const lsGet = k => { try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } };
+const provider = () => lsGet("pym.provider") || (lsGet("pym.apikey") && !lsGet("pym.gkey") ? "anthropic" : "gemini");
+const apiKey = () => lsGet(provider() === "gemini" ? "pym.gkey" : "pym.apikey");
 const FOOD_SCHEMA = {type:"object", additionalProperties:false, required:["items","confidence","note"], properties:{
   items:{type:"array", items:{type:"object", additionalProperties:false, required:["name","grams","kcal","protein","carbs","fat"],
     properties:{name:{type:"string"}, grams:{type:"number"}, kcal:{type:"number"}, protein:{type:"number"}, carbs:{type:"number"}, fat:{type:"number"}}}},
@@ -874,7 +907,42 @@ function toJpegB64(file){
     img.src = url;
   });
 }
+// Lee JSON aunque venga con texto o ``` alrededor.
+function looseJson(text){
+  try{ return JSON.parse(text); }catch(e){}
+  const f = text.match(/```(?:json)?\s*([\s\S]*?)```/); if (f){ try{ return JSON.parse(f[1]); }catch(e){} }
+  const a = text.search(/[\[{]/), b = Math.max(text.lastIndexOf("}"), text.lastIndexOf("]"));
+  if (a >= 0 && b > a){ try{ return JSON.parse(text.slice(a, b + 1)); }catch(e){} }
+  throw {code:"invalid_json"};
+}
+async function geminiJson(prompt, file, signal){
+  const parts = [];
+  if (file) parts.push({inline_data:{mime_type:"image/jpeg", data: await toJpegB64(file)}});
+  parts.push({text: prompt + "\nResponde únicamente con el JSON, sin ningún texto antes ni después."});
+  const model = (lsGet("pym.gmodel") || "gemini-flash-latest").trim().replace(/^models\//, "");
+  let res;
+  try{
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {method:"POST",
+      headers:{"content-type":"application/json", "x-goog-api-key": apiKey()},
+      body: JSON.stringify({contents:[{role:"user", parts}], generationConfig:{responseMimeType:"application/json", temperature:0.4, maxOutputTokens:8192}}), signal});
+  }catch(e){ throw {code: e?.name === "AbortError" ? "cancelled" : "network"}; }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok){
+    const msg = body?.error?.message || "", st = body?.error?.status || "";
+    const code = /api key|API_KEY/i.test(msg) || res.status === 401 || res.status === 403 ? "api_key"
+      : res.status === 429 || st === "RESOURCE_EXHAUSTED" ? "gemini_quota"
+      : res.status === 404 ? "gemini_model" : res.status >= 500 ? "overloaded" : "api_error";
+    throw {code, message: msg};
+  }
+  if (body?.promptFeedback?.blockReason) throw {code:"refused"};
+  const cand = body?.candidates?.[0];
+  if (!cand || cand.finishReason === "SAFETY") throw {code:"refused"};
+  const text = (cand.content?.parts || []).map(x => x.text || "").join("");
+  if (!text.trim()) throw {code:"empty_completion"};
+  return looseJson(text);
+}
 async function apiJson(prompt, file, schema = FOOD_SCHEMA, signal){
+  if (provider() === "gemini") return geminiJson(prompt, file, signal);
   const content = [];
   if (file) content.push({type:"image", source:{type:"base64", media_type:"image/jpeg", data: await toJpegB64(file)}});
   content.push({type:"text", text: prompt});
@@ -901,14 +969,29 @@ Object.assign(ERR, {
   no_credit:"Tu cuenta de la API no tiene saldo. Añade crédito en console.anthropic.com.",
   overloaded:"El servicio está saturado ahora mismo. Prueba en un minuto.",
   network:"No hay conexión a internet.",
+  gemini_quota:"Has llegado al límite gratuito de Gemini por ahora. Espera un minuto (o hasta mañana si es el límite diario) y vuelve a probar.",
+  gemini_model:"Ese modelo de Gemini no existe. Revisa «Avanzado» en «Mi plan» o déjalo vacío.",
   api_error:"La API rechazó la petición. Prueba con otra foto."
 });
 function renderApiCard(){
   $("apiCard").hidden = !STANDALONE;
-  $("apiKeyState").textContent = apiKey() ? "Clave guardada en este móvil." : "Se guarda solo en este móvil.";
+  const g = provider() === "gemini";
+  document.querySelectorAll("[data-prov]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.prov === "gemini") === g)));
+  $("provGemini").hidden = !g; $("provAnthropic").hidden = g; $("gModelBox").hidden = !g;
+  $("apiKeyLbl").textContent = g ? "Clave de Gemini" : "Clave de la API de Anthropic";
+  $("apiKeyInput").placeholder = g ? "AIza…" : "sk-ant-…";
+  $("apiKeyState").textContent = apiKey() ? `Clave de ${g ? "Gemini" : "Claude"} guardada en este móvil. Para cambiarla, pega otra y guarda.` : "Se guarda solo en este móvil.";
+  $("gModel").value = lsGet("pym.gmodel");
 }
-$("apiKeySave").onclick = () => { const v = $("apiKeyInput").value.trim(); if (!v.startsWith("sk-ant-")){ toast("La clave empieza por sk-ant-"); return; } try{ localStorage.setItem("pym.apikey", v); }catch(e){} $("apiKeyInput").value = ""; renderApiCard(); toast("Clave guardada"); };
-$("apiKeyDel").onclick = () => { try{ localStorage.removeItem("pym.apikey"); }catch(e){} renderApiCard(); toast("Clave borrada"); };
+document.querySelectorAll("[data-prov]").forEach(b => b.onclick = () => { try{ localStorage.setItem("pym.provider", b.dataset.prov); }catch(e){} renderApiCard(); toast(b.dataset.prov === "gemini" ? "Usando Gemini" : "Usando Claude"); });
+$("apiKeySave").onclick = () => {
+  const v = $("apiKeyInput").value.trim(), g = provider() === "gemini";
+  if (g ? v.length < 30 : !v.startsWith("sk-ant-")){ toast(g ? "Esa clave parece incompleta: cópiala entera (empieza por AIza)" : "La clave empieza por sk-ant-"); return; }
+  try{ localStorage.setItem(g ? "pym.gkey" : "pym.apikey", v); localStorage.setItem("pym.provider", g ? "gemini" : "anthropic"); }catch(e){}
+  $("apiKeyInput").value = ""; renderApiCard(); toast("Clave guardada");
+};
+$("apiKeyDel").onclick = () => { try{ localStorage.removeItem(provider() === "gemini" ? "pym.gkey" : "pym.apikey"); }catch(e){} renderApiCard(); toast("Clave borrada"); };
+$("gModel").addEventListener("change", () => { try{ const v = $("gModel").value.trim(); if (v) localStorage.setItem("pym.gmodel", v); else localStorage.removeItem("pym.gmodel"); }catch(e){} toast("Modelo guardado"); });
 
 function scaled(r){ const f = r.g / r.g0; return {k:r.k0*f, p:r.p0*f, c:r.c0*f, f:r.f0*f}; }
 function renderResult(){
@@ -1672,8 +1755,14 @@ Responde SOLO con JSON así: {"minutes":90,"steps":["…"],"note":"qué platos q
   finally{ btn.disabled = false; }
 };
 
-/* vista de mes */
-let eatenCache = null;
+/* vista de calendario */
+let eatenCache = null, mSel = null;
+function dayStatus(d){
+  const tg = dayTarget(d), list = eatenCache?.[d] || [], t = totals(list);
+  if (!list.length) return {tg, t, st: null};
+  const r = t.k / tg.kcal;
+  return {tg, t, r, st: d === todayIso() ? "today" : r < .9 ? "under" : r > 1.1 ? "over" : "good", prot: t.p >= tg.prot * .9};
+}
 async function renderMonth(){
   const [y, mo] = monthRef.split("-").map(Number);
   const first = `${monthRef}-01`, daysIn = new Date(y, mo, 0).getDate();
@@ -1684,18 +1773,52 @@ async function renderMonth(){
   const weeks = {}; for (const m of mons) weeks[m] = (wk && wk.monday === m) ? wk : await loadWeek(m);
   const grid = $("mGrid"); grid.replaceChildren(...DOW.map(d => el("span",{class:"mhead", text:d})));
   for (let i = 0; i < dowOf(first); i++) grid.append(el("span"));
-  let good = 0, logged = 0;
+  const cnt = {good:0, over:0, under:0, prot:0, n:0, sum:0};
   for (let i = 0; i < daysIn; i++){
-    const d = shift(first, i), tg = dayTarget(d), eaten = totals(eatenCache[d] || []).k, planned = sumD(weeks[mondayOf(d)].days[d] || []).k;
-    const past = d <= todayIso(), val = past && eaten ? eaten : planned, kind = past && eaten ? "eat" : planned ? "plan" : "";
-    let cls = "mcell"; if (d === todayIso()) cls += " today";
-    if (kind === "eat" && d === todayIso()) cls += " planned";
-    else if (kind === "eat"){ logged++; const ok = Math.abs(eaten - tg.kcal) / tg.kcal <= .1; if (ok) good++; cls += ok ? " good" : " off"; }
-    if (kind === "plan") cls += " planned";
-    grid.append(el("button",{type:"button", class:cls, "aria-label":`${d}: ${val ? fmt(val) + " kcal " + (kind === "eat" ? "comidas" : "planificadas") : "sin datos"}`, onclick:() => { wkMon = mondayOf(d); setMView("semana"); }},
-      el("b",{text:String(i + 1)}), el("span",{class:"num", text: val ? (Math.round(val / 100) / 10).toLocaleString("es-ES") + "k" : ""})));
+    const d = shift(first, i), ds = dayStatus(d), planned = sumD(weeks[mondayOf(d)].days[d] || []).k;
+    let cls = "mcell", label = "", aria;
+    if (ds.st){
+      cls += " " + ds.st;
+      const diff = ds.t.k - ds.tg.kcal;
+      label = ds.st === "today" ? `${fmt(ds.t.k)}` : ds.st === "good" ? "✓" : (diff > 0 ? "+" : "−") + fmt(Math.abs(diff));
+      aria = `${d}: ${fmt(ds.t.k)} de ${fmt(ds.tg.kcal)} kcal`;
+      if (ds.st !== "today"){ cnt[ds.st]++; cnt.n++; cnt.sum += ds.t.k; if (ds.prot) cnt.prot++; }
+    } else if (planned && d >= todayIso()){ cls += " planned"; label = (Math.round(planned / 100) / 10).toLocaleString("es-ES") + "k"; aria = `${d}: ${fmt(planned)} kcal planificadas`; }
+    else aria = `${d}: sin datos`;
+    if (d === todayIso()) cls += " istoday";
+    if (d === mSel) cls += " sel";
+    const bar = ds.st ? el("i",{class:"mbar"}) : null; if (bar) bar.style.width = Math.min(100, ds.r * 100 / 1.3) + "%";
+    grid.append(el("button",{type:"button", class:cls, "aria-label":aria, "aria-pressed":String(d === mSel), onclick:() => { mSel = d; renderMonth(); }},
+      el("b",{text:String(i + 1)}), el("span",{class:"num mval", text:label}), bar, ds.prot ? el("i",{class:"pdot", title:"Proteína cumplida"}) : null));
   }
-  $("mSummary").textContent = logged ? `Días completos apuntados este mes: ${logged}. En ${good} ${good === 1 ? "te quedaste" : "te quedaste"} a menos de un 10 % de tu objetivo.` : "Aún no hay días completos apuntados este mes (el de hoy cuenta cuando termine).";
+  const st = $("mStats"); st.replaceChildren();
+  const stat = (n, txt, cls) => el("div",{class:"mstat " + cls}, el("b",{class:"num", text:String(n)}), el("span",{text:txt}));
+  if (cnt.n){
+    st.append(stat(cnt.good, "en objetivo", "good"), stat(cnt.over, "por encima", "over"), stat(cnt.under, "por debajo", "under"), stat(cnt.prot, "con proteína", "prot"));
+    st.append(el("p",{class:"small muted", style:"grid-column:1/-1", text:`Media de los ${cnt.n} días apuntados: ${fmt(cnt.sum / cnt.n)} kcal al día. Hoy no cuenta hasta que termine.`}));
+  } else st.append(el("p",{class:"small muted", style:"grid-column:1/-1", text:"Aún no hay días completos apuntados este mes. Cuando apuntes comidas, cada día se pintará según cómo quedó respecto a tu objetivo."}));
+  renderDayDetail();
+}
+function renderDayDetail(){
+  const box = $("mDetail");
+  if (!mSel){ box.hidden = true; return; }
+  const d = mSel, ds = dayStatus(d), tg = ds.tg; box.hidden = false; box.replaceChildren();
+  const title = new Date(d+"T12:00:00").toLocaleDateString("es-ES", {weekday:"long", day:"numeric", month:"long"});
+  box.append(el("div",{class:"top"}, el("h2",{text: title[0].toUpperCase() + title.slice(1)}), tg.kind ? el("span",{class:"daychip" + (tg.kind === "rest" ? " rest" : ""), text: tg.kind === "train" ? "Entreno" : "Descanso"}) : null));
+  if (!ds.st){
+    box.append(el("p",{class:"small muted", text: d > todayIso() ? `Objetivo: ${fmt(tg.kcal)} kcal. Puedes planificar este día desde «Semana».` : "No apuntaste comidas este día."}));
+  } else {
+    const diff = ds.t.k - tg.kcal, msg = {good:"En objetivo 👍", over:`Por encima: ${fmt(diff)} kcal de más`, under:`Por debajo: te faltaron ${fmt(-diff)} kcal`, today:`En curso: te quedan ${fmt(Math.max(0, -diff))} kcal`}[ds.st];
+    box.append(el("div",{class:"target"}, el("span",{class:"kcal num", text:fmt(ds.t.k)}), el("span",{class:"muted", text:`de ${fmt(tg.kcal)} kcal`})));
+    box.append(el("p",{class:"mmsg " + ds.st, text: msg}));
+    [["Proteína", ds.t.p, tg.prot, "var(--prot)"], ["Carbohidratos", ds.t.c, tg.carb, "var(--carb)"], ["Grasas", ds.t.f, tg.fat, "var(--fat)"]].forEach(([n, v, g, col]) => {
+      const i = el("i"); i.style.cssText = `background:${col};width:${Math.min(100, g ? v / g * 100 : 0)}%`;
+      box.append(el("div",{class:"macro"}, el("div",{class:"row"}, el("span",{text:n}), el("b",{class:"num", text:`${fmt(v)} / ${fmt(g)} g`})), el("div",{class:"bar"}, i)));
+    });
+  }
+  box.append(el("div",{class:"row-actions"},
+    d <= todayIso() ? el("button",{class:"btn small", type:"button", text:"Ver comidas del día", onclick: () => { curDay = d; loadDay(); go("hoy"); }}) : null,
+    el("button",{class:"btn small ghost", type:"button", text:"Ver su semana", onclick: () => { wkMon = mondayOf(d); setMView("semana"); }})));
 }
 $("mPrev").onclick = () => { const [y, m] = monthRef.split("-").map(Number); const d = new Date(y, m - 2, 15); monthRef = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderMonth(); };
 $("mNext").onclick = () => { const [y, m] = monthRef.split("-").map(Number); const d = new Date(y, m, 15); monthRef = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderMonth(); };
@@ -2068,6 +2191,7 @@ document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => go(b.data
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["hoy","foto","menu","entreno","plan"].includes(h)) go(h); });
 
+$("toCal").onclick = () => { go("menu"); setMView("mes"); };
 /* ---------- avisar de errores inesperados en vez de quedarse parado ---------- */
 window.addEventListener("error", e => toast("Algo ha fallado: " + String(e.message || "error").slice(0, 80)));
 window.addEventListener("unhandledrejection", e => { const r = e.reason; if (r?.code === "cancelled") return; toast("Algo ha fallado: " + String(r?.message || r?.code || r).slice(0, 80)); });
