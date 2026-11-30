@@ -524,11 +524,11 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
         <button type="button" data-prov="anthropic" aria-pressed="false">Claude (de pago)</button>
       </div>
       <div id="provGemini" class="small muted" style="display:flex;flex-direction:column;gap:6px">
-        <p>Crea una clave gratis: entra en <b>aistudio.google.com</b> con tu cuenta de Google → <b>Get API key</b> → <b>Create API key</b>, y cópiala aquí. Empieza por «AIza».</p>
+        <p>Crea una clave gratis: entra en <b>aistudio.google.com</b> con tu cuenta de Google → <b>Get API key</b> → <b>Create API key</b>, y cópiala aquí con el botón de copiar. Empieza por «AIza» o por «AQ.».</p>
         <p>El plan gratuito tiene un límite de peticiones por minuto y por día; para unas cuantas fotos al día suele sobrar. En el plan gratuito, Google puede usar lo que envías (fotos incluidas) para mejorar sus productos.</p>
       </div>
       <p id="provAnthropic" class="small muted" hidden>Crea la clave en console.anthropic.com → API Keys. Cada foto cuesta unos 2–3 céntimos y se cobra en esa cuenta; pon un límite de gasto mensual.</p>
-      <div class="field"><label for="apiKeyInput" id="apiKeyLbl">Clave de Gemini</label><input id="apiKeyInput" type="password" autocomplete="off" placeholder="AIza…"><span class="hint" id="apiKeyState">Se guarda solo en este móvil.</span></div>
+      <div class="field"><label for="apiKeyInput" id="apiKeyLbl">Clave de Gemini</label><input id="apiKeyInput" type="password" autocomplete="off" placeholder="AIza… o AQ.…"><span class="hint" id="apiKeyState">Se guarda solo en este móvil.</span></div>
       <details id="gModelBox"><summary>Avanzado</summary>
         <div class="field" style="margin-top:8px"><label for="gModel">Modelo de Gemini</label><input id="gModel" type="text" autocomplete="off" placeholder="gemini-flash-latest"><span class="hint">Déjalo vacío para usar el modelo rápido más reciente. Cámbialo solo si Google retira ese nombre.</span></div>
       </details>
@@ -979,14 +979,14 @@ function renderApiCard(){
   document.querySelectorAll("[data-prov]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.prov === "gemini") === g)));
   $("provGemini").hidden = !g; $("provAnthropic").hidden = g; $("gModelBox").hidden = !g;
   $("apiKeyLbl").textContent = g ? "Clave de Gemini" : "Clave de la API de Anthropic";
-  $("apiKeyInput").placeholder = g ? "AIza…" : "sk-ant-…";
+  $("apiKeyInput").placeholder = g ? "AIza… o AQ.…" : "sk-ant-…";
   $("apiKeyState").textContent = apiKey() ? `Clave de ${g ? "Gemini" : "Claude"} guardada en este móvil. Para cambiarla, pega otra y guarda.` : "Se guarda solo en este móvil.";
   $("gModel").value = lsGet("pym.gmodel");
 }
 document.querySelectorAll("[data-prov]").forEach(b => b.onclick = () => { try{ localStorage.setItem("pym.provider", b.dataset.prov); }catch(e){} renderApiCard(); toast(b.dataset.prov === "gemini" ? "Usando Gemini" : "Usando Claude"); });
 $("apiKeySave").onclick = () => {
   const v = $("apiKeyInput").value.trim(), g = provider() === "gemini";
-  if (g ? v.length < 30 : !v.startsWith("sk-ant-")){ toast(g ? "Esa clave parece incompleta: cópiala entera (empieza por AIza)" : "La clave empieza por sk-ant-"); return; }
+  if (g ? v.length < 30 : !v.startsWith("sk-ant-")){ toast(g ? "Esa clave parece incompleta: cópiala entera con el botón de copiar de Google AI Studio" : "La clave empieza por sk-ant-"); return; }
   try{ localStorage.setItem(g ? "pym.gkey" : "pym.apikey", v); localStorage.setItem("pym.provider", g ? "gemini" : "anthropic"); }catch(e){}
   $("apiKeyInput").value = ""; renderApiCard(); toast("Clave guardada");
 };
