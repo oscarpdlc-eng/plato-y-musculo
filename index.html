@@ -332,6 +332,20 @@ h3{font-stretch:90%;font-weight:700}
 .gearitem input{width:18px;height:18px;accent-color:var(--accent)}
 .scanagain{background:var(--ink);color:var(--bg);padding:14px 16px}
 .nutri.small-n{margin-left:6px;font-size:.66rem;padding:1px 6px;vertical-align:middle}
+.wkclock{display:flex;flex-direction:column;gap:6px;padding:12px;border:2px solid var(--ink);border-radius:8px}
+.clockbig{display:block;font-family:var(--display);font-stretch:75%;font-weight:900;font-size:2.4rem;line-height:1}
+.restbar{position:fixed;left:0;right:0;bottom:calc(108px + env(safe-area-inset-bottom,0px));border-radius:10px;margin:0 8px;z-index:25;background:var(--ink);color:var(--bg);overflow:hidden;
+  padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+.restbar.done{background:var(--accent);color:var(--accent-ink);animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{filter:brightness(1.15)}}
+@media (prefers-reduced-motion:reduce){.restbar.done{animation:none}}
+.restfill{position:absolute;left:0;top:0;height:4px;background:var(--carb);width:0}
+.restrow{max-width:560px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.restinfo{display:flex;flex-direction:column;min-width:0}
+.restinfo span{font-size:.78rem;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.restinfo b{font-family:var(--display);font-stretch:75%;font-weight:900;font-size:2rem;line-height:1}
+.restbtns{display:flex;gap:6px;flex-shrink:0}
+.restbtns button{border:1px solid currentColor;background:none;color:inherit;font:inherit;font-weight:700;font-size:.85rem;padding:8px 10px;border-radius:8px;cursor:pointer}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -570,7 +584,14 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
     <div class="card"><h2>Historial</h2><div id="history"></div></div>
     <form class="card" id="equipForm">
       <h2>Tu material</h2>
-      <p class="small muted">Marca lo que tienes en casa o en tu gimnasio. La rutina elige para cada movimiento el mejor ejercicio con ese material; si no marcas nada, usa tu peso corporal.</p>
+      <p class="small muted">Marca lo que tienes en casa o en tu gimnasio, o haz fotos y la IA lo reconoce. La rutina elige para cada movimiento el mejor ejercicio con ese material; si no marcas nada, usa tu peso corporal.</p>
+      <div class="row-actions">
+        <label class="btn" for="gearCam">Detectar con una foto</label>
+        <label class="btn ghost" for="gearGal">Desde la galería</label>
+      </div>
+      <input id="gearCam" type="file" accept="image/*" capture="environment" hidden>
+      <input id="gearGal" type="file" accept="image/*" hidden>
+      <p class="status" id="gearStatus" hidden></p>
       <div id="gearList" class="gearlist"></div>
       <div class="grid2">
         <div class="field" id="fBar"><label for="eqBench">Peso máximo en barra (kg)</label><input id="eqBench" type="number" min="20" step="0.5" inputmode="decimal"><span class="hint">Barra + todos los discos.</span></div>
@@ -664,6 +685,13 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
     <button data-tab="entreno"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h18M6 8v8M18 8v8M3.5 10v4M20.5 10v4"/></svg>Entreno</button>
   </div>
 </nav>
+<div id="restBar" class="restbar" hidden role="timer" aria-live="polite">
+  <div class="restfill" id="restFill"></div>
+  <div class="restrow">
+    <div class="restinfo"><span id="restLbl"></span><b id="restTime" class="num">0:00</b></div>
+    <div class="restbtns"><button type="button" id="restMinus" aria-label="Quitar 15 segundos">−15</button><button type="button" id="restPlus" aria-label="Añadir 15 segundos">+15</button><button type="button" id="restSkip">Saltar</button></div>
+  </div>
+</div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -2292,6 +2320,15 @@ function renderTrain(){
   sc.append(el("div",{class:"top"}, el("h2",{text: t.kind === "rest" ? "Entreno (hoy es día de descanso)" : "Entreno de hoy"})), sel);
   sc.append(el("p",{class:"small", text:`Hoy toca: ${sessions[k2].n}. Haz solo esta sesión; la próxima vez la app te pondrá la siguiente.`}));
   sc.append(el("p",{class:"small muted", text:"Calienta 5 min y haz 2 series ligeras del primer ejercicio. Apunta el peso y las reps de cada serie."}));
+  const clk = el("div",{class:"wkclock", id:"wkClockBox"});
+  if (!draft.startedAt){
+    clk.append(el("button",{class:"btn", type:"button", text:"▶ Empezar entreno", onclick: startWorkout}),
+      el("span",{class:"small muted", text:"Cronometra la sesión y, al marcar cada serie con ✓, cuenta el descanso y pita al acabar. Mantén la app abierta."}));
+  } else {
+    clk.append(el("div",{}, el("span",{class:"label", text:"Tiempo de entreno"}), el("b",{class:"num clockbig", id:"wkClock", text: hhmmss((Date.now() - draft.startedAt) / 1000)})),
+      el("span",{class:"small muted", text:`Empezaste a las ${new Date(draft.startedAt).toLocaleTimeString("es-ES", {hour:"2-digit", minute:"2-digit"})}. Descansos: ${mmss(REST_MAIN)} en los principales y ${mmss(REST_OTHER)} en el resto.`}));
+  }
+  sc.append(clk);
   draft.ex.forEach((e, ei) => {
     const x = EX[e.id], a = advice(e.id, e.lo, e.hi), last = lastFor(e.id), main = ei < 2;
     const box = el("div",{class:"ex"});
@@ -2309,7 +2346,17 @@ function renderTrain(){
       const rI = el("input",{type:"number", min:"0", inputmode:"numeric", id:`rp-${ei}-${si}`, placeholder: s.ph ? String(s.ph) : `${e.lo}–${e.hi}`, "aria-label":`${x.n} serie ${si+1} repeticiones`});
       rI.value = s.reps; rI.oninput = () => { s.reps = rI.value; saveDraft(); };
       const ok = el("button",{type:"button", class:"setok", "aria-pressed":String(s.done), "aria-label":`Serie ${si+1} hecha`, text:"✓"});
-      ok.onclick = () => { if (!s.reps && s.ph) { s.reps = String(s.ph); rI.value = s.reps; } s.done = !s.done; ok.setAttribute("aria-pressed", String(s.done)); saveDraft(); };
+      ok.onclick = () => {
+        if (!s.reps && s.ph) { s.reps = String(s.ph); rI.value = s.reps; }
+        s.done = !s.done; ok.setAttribute("aria-pressed", String(s.done)); saveDraft();
+        if (s.done){
+          const lastSet = si === e.sets.length - 1, lastEx = ei === draft.ex.length - 1;
+          if (!(lastSet && lastEx)){
+            const next = lastSet ? EX[draft.ex[ei + 1].id].n : `${x.n}, serie ${si + 2} de ${e.sets.length}`;
+            startRest(main ? REST_MAIN : REST_OTHER, next);
+          } else { rest = null; tickClock(); toast("¡Última serie! Pulsa «Terminar entreno» para guardarlo."); }
+        }
+      };
       grid.append(el("span",{class:"num setn", text:String(si+1)}), kgI, rI, ok);
     });
     box.append(grid);
@@ -2325,7 +2372,7 @@ function renderTrain(){
     const bench = w.ex.find(e => e.id === "bench" || e.id === "benchPause");
     const allSes = {...PROGRAMS[3].sessions, ...PROGRAMS[4].sessions};
     hl.append(el("div",{class:"item"},
-      el("div",{class:"name"}, el("div",{text:(allSes[w.session]?.n || w.session)}), el("div",{class:"meta num", text:`${dateName(w.date)} · ${w.ex.reduce((a, e) => a + e.sets.length, 0)} series${bench ? ` · banca ${bench.sets[0].kg} kg × ${Math.max(...bench.sets.map(s => +s.reps||0))}` : ""}`})),
+      el("div",{class:"name"}, el("div",{text:(allSes[w.session]?.n || w.session)}), el("div",{class:"meta num", text:`${dateName(w.date)}${w.dur >= 60 ? ` · ${Math.round(w.dur / 60)} min` : ""} · ${w.ex.reduce((a, e) => a + e.sets.length, 0)} series${bench ? ` · banca ${bench.sets[0].kg} kg × ${Math.max(...bench.sets.map(s => +s.reps||0))}` : ""}`})),
       el("b",{class:"num", text: fmt(vol) + " kg"}),
       el("button",{class:"xbtn", "aria-label":"Borrar entreno", text:"×", onclick:() => { workouts = workouts.filter(x => x.id !== w.id); store.deleteWorkout(w.id); renderTrain(); renderHoy(); }})));
   });
@@ -2336,14 +2383,108 @@ function renderTrain(){
 function finishWorkout(){
   const ex = draft.ex.map(e => ({id:e.id, sets: e.sets.filter(s => +s.reps > 0).map(s => ({kg: +String(s.kg).replace(",", ".") || 0, reps: +s.reps}))})).filter(e => e.sets.length);
   if (!ex.length){ toast("Apunta las reps de al menos una serie"); return; }
-  const w = {id: uid(), date: todayIso(), session: draft.session, ex, t: new Date().toISOString()};
+  const w = {id: uid(), date: todayIso(), session: draft.session, ex, t: new Date().toISOString(), ...(draft.startedAt ? {dur: Math.round((Date.now() - draft.startedAt) / 1000)} : {})};
+  rest = null; try{ localStorage.removeItem("pym.rest"); }catch(e){} keepAwake(false); clearInterval(clockTimer); tickClock();
   workouts.push(w); store.saveWorkout(w);
   draft = null; pickedSession = null; try{ localStorage.removeItem("pym.draft"); }catch(e){}
   renderTrain(); renderHoy(); window.scrollTo({top:0, behavior:"smooth"});
   const tg = dayTarget(todayIso());
-  toast(`Entreno guardado. Hoy tu objetivo es ${fmt(tg.kcal)} kcal`);
+  toast(`Entreno guardado${w.dur ? ` (${Math.round(w.dur / 60)} min)` : ""}. Hoy tu objetivo es ${fmt(tg.kcal)} kcal`);
 }
+/* ---------- cronómetro del entreno y descansos con alarma ---------- */
+const REST_MAIN = 150, REST_OTHER = 75;
+let rest = null, clockTimer = null, wakeLock = null, audioCtx = null;
+const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const hhmmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600); return h ? `${h}:${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` : mmss(s); };
+function ensureAudio(){ try{ audioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === "suspended") audioCtx.resume(); }catch(e){} }
+function beep(times = 3){
+  try{
+    ensureAudio(); if (!audioCtx) return;
+    for (let i = 0; i < times; i++){
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t0 = audioCtx.currentTime + i * 0.35;
+      o.type = "square"; o.frequency.value = i === times - 1 ? 1320 : 880;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
+      o.connect(g).connect(audioCtx.destination); o.start(t0); o.stop(t0 + 0.27);
+    }
+  }catch(e){}
+  try{ navigator.vibrate?.([300, 120, 300, 120, 500]); }catch(e){}
+}
+async function keepAwake(on){
+  try{
+    if (on && !wakeLock && navigator.wakeLock && document.visibilityState === "visible"){ wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener?.("release", () => { wakeLock = null; }); }
+    if (!on && wakeLock){ await wakeLock.release(); wakeLock = null; }
+  }catch(e){ wakeLock = null; }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && draft?.startedAt) keepAwake(true); tickClock(); });
+function startWorkout(){
+  if (!draft) return;
+  ensureAudio();
+  if (!draft.startedAt){ draft.startedAt = Date.now(); saveDraft(); }
+  keepAwake(true); runClock(); renderTrain();
+}
+function runClock(){ clearInterval(clockTimer); clockTimer = setInterval(tickClock, 250); tickClock(); }
+function tickClock(){
+  const c = $("wkClock"); if (c && draft?.startedAt) c.textContent = hhmmss((Date.now() - draft.startedAt) / 1000);
+  const bar = $("restBar"); if (!rest){ bar.hidden = true; return; }
+  bar.hidden = false;
+  const left = (rest.end - Date.now()) / 1000;
+  if (left > 0){
+    bar.classList.remove("done");
+    $("restTime").textContent = mmss(left); $("restLbl").textContent = `Descanso · ${rest.label}`;
+    $("restFill").style.width = Math.min(100, 100 - left / rest.total * 100) + "%";
+  } else {
+    if (!rest.rang){ rest.rang = true; beep(3); }
+    bar.classList.add("done"); $("restTime").textContent = "¡Ya!"; $("restLbl").textContent = `Siguiente serie · ${rest.label}`; $("restFill").style.width = "100%";
+    if (left < -20) rest = null;
+  }
+  if (!draft?.startedAt && !rest) clearInterval(clockTimer);
+}
+function startRest(sec, label){
+  ensureAudio();
+  if (draft && !draft.startedAt){ draft.startedAt = Date.now(); saveDraft(); keepAwake(true); const c = $("wkClockBox"); if (c) renderTrain(); }
+  rest = {end: Date.now() + sec * 1000, total: sec, label, rang: false};
+  try{ localStorage.setItem("pym.rest", JSON.stringify(rest)); }catch(e){}
+  runClock();
+}
+$("restMinus").onclick = () => { if (rest){ rest.end -= 15000; rest.total = Math.max(15, rest.total - 15); tickClock(); } };
+$("restPlus").onclick = () => { if (rest){ rest.end += 15000; rest.total += 15; rest.rang = false; tickClock(); } };
+$("restSkip").onclick = () => { rest = null; try{ localStorage.removeItem("pym.rest"); }catch(e){} tickClock(); };
+
+/* ---------- detectar el material con fotos (IA) ---------- */
+const GEAR_SCHEMA = {type:"object", additionalProperties:false, required:["have","dbs_max","bar_total","landmine_disc","seen"], properties:{
+  have:{type:"object", additionalProperties:false, required:GEAR.flatMap(([, it]) => it.map(([id]) => id)), properties:Object.fromEntries(GEAR.flatMap(([, it]) => it.map(([id]) => [id, {type:"boolean"}])))},
+  dbs_max:{type:"number"}, bar_total:{type:"number"}, landmine_disc:{type:"number"}, seen:{type:"string"}}};
+let gearFresh = true;
+async function detectGear(file){
+  const st = $("gearStatus"); st.hidden = false; st.classList.remove("err");
+  if (!aiReady()){ st.classList.add("err"); st.textContent = STANDALONE ? "Para reconocer el material con IA, guarda tu clave (Gemini gratis) en «Mi plan»." : "La IA no está disponible ahora mismo. Marca el material a mano."; return; }
+  st.replaceChildren(el("span",{class:"spinner"}), " Mirando la foto…");
+  const list = GEAR.flatMap(([, it]) => it).map(([id, l]) => `- ${id}: ${l}`).join("\n");
+  const prompt = `Eres entrenador personal. La foto adjunta muestra material de entrenamiento (un gimnasio, una sala o un rincón de casa).
+Indica qué material de esta lista se ve en la foto (true/false). Cuenta como "rack" también una jaula, un soporte de sentadilla o una máquina multipower; como "cable" cualquier polea o crossover; como "pullup" una barra o estación de dominadas.
+${list}
+Si se leen números en mancuernas o discos: "dbs_max" = kg de la mancuerna más pesada que se vea; "bar_total" = kg de la barra (20) más todos los discos que se vean; "landmine_disc" = kg del disco que se use en una landmine. Pon 0 si no se puede saber.
+"seen": una frase corta en español con lo que ves.
+Responde SOLO con JSON así: {"have":{"barbell":true,"bench":false,...},"dbs_max":0,"bar_total":0,"landmine_disc":0,"seen":"…"}`;
+  try{
+    const img = await toJpegBlob(file);
+    const data = await askAI(prompt, {file: img, schema: GEAR_SCHEMA, fresh: true});
+    const have = data?.have || {}, found = [];
+    // La primera foto sustituye la lista; las siguientes van sumando material.
+    if (gearFresh){ document.querySelectorAll("[data-gear]").forEach(c => c.checked = false); gearFresh = false; }
+    for (const [, items] of GEAR) for (const [id, label] of items) if (have[id] === true){ const c = $("gear-" + id); if (c && !c.checked){ c.checked = true; } found.push(label.split(" (")[0]); }
+    if (+data?.dbs_max > 0) $("eqDb").value = Math.max(+data.dbs_max, $("gear-dumbbells")?.checked && num($("eqDb").value) > +data.dbs_max ? num($("eqDb").value) : 0);
+    if (+data?.bar_total >= 20) $("eqBench").value = +data.bar_total;
+    if (+data?.landmine_disc > 0) $("eqLm").value = +data.landmine_disc;
+    gearFields();
+    st.textContent = found.length ? `Detectado: ${found.join(", ")}. ${String(data?.seen || "")} Revisa la lista (puedes hacer más fotos de otras zonas: se irán sumando) y pulsa «Guardar y montar mi rutina».` : `No he reconocido material de la lista. ${String(data?.seen || "")} Prueba con otra foto o márcalo a mano.`;
+  }catch(e){ st.classList.add("err"); st.textContent = ERR[e?.code] || "No se pudo analizar la foto. Inténtalo de nuevo o marca el material a mano."; }
+}
+$("gearCam").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) detectGear(f); };
+$("gearGal").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) detectGear(f); };
+
 function renderGear(){
+  gearFresh = true;
   const q = train.equip, box = $("gearList"); box.replaceChildren();
   for (const [grp, items] of GEAR){
     const g = el("fieldset",{class:"geargrp"}, el("legend",{class:"label", text:grp}));
@@ -2644,6 +2785,8 @@ window.addEventListener("unhandledrejection", e => { const r = e.reason; if (r?.
 fillMealSelect($("mfMeal")); fillMealSelect($("resMeal")); fillMealSelect($("fridgeMeal")); fillMealSelect($("foodMeal")); setAddMeal(defaultMeal()); fillForm(EXAMPLE);
 const h0 = location.hash.slice(1); go(["hoy","foto","menu","entreno","plan"].includes(h0) ? h0 : "hoy");
 try{ const dr = JSON.parse(localStorage.getItem("pym.draft") || "null"); if (dr?.date === todayIso()) draft = dr; }catch(e){}
+try{ const rs = JSON.parse(localStorage.getItem("pym.rest") || "null"); if (rs && rs.end > Date.now() - 20000 && draft?.startedAt) rest = rs; }catch(e){}
+if (draft?.startedAt) runClock();
 renderPlan(); renderTrain(); renderHoy(); renderApiCard();
 (async () => {
   await store.init();
