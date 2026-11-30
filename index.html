@@ -346,6 +346,24 @@ h3{font-stretch:90%;font-weight:700}
 .restinfo b{font-family:var(--display);font-stretch:75%;font-weight:900;font-size:2rem;line-height:1}
 .restbtns{display:flex;gap:6px;flex-shrink:0}
 .restbtns button{border:1px solid currentColor;background:none;color:inherit;font:inherit;font-weight:700;font-size:.85rem;padding:8px 10px;border-radius:8px;cursor:pointer}
+.wkbar{position:fixed;left:0;right:0;top:0;z-index:30;background:var(--ink);color:var(--bg);
+  padding:calc(8px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
+.wkbar.paused{background:var(--warn)}
+.wkbar-in{max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wkbar-info{display:flex;flex-direction:column;align-items:flex-start;border:none;background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;min-width:0}
+.wkbar-info span{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.wkbar-info b{font-family:var(--display);font-stretch:75%;font-weight:900;font-size:1.7rem;line-height:1}
+.wkbar-btns{display:flex;gap:6px;flex-shrink:0}
+.wkbar-btns button{border:1px solid currentColor;background:none;color:inherit;font:inherit;font-weight:700;font-size:.85rem;padding:9px 11px;border-radius:8px;cursor:pointer}
+.wkbar-btns .end{background:var(--bg);color:var(--ink);border-color:var(--bg)}
+body.wk-on .app{padding-top:64px}
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet-in{background:var(--surface);color:var(--ink);width:100%;max-width:560px;max-height:92%;overflow-y:auto;border-radius:14px 14px 0 0;display:flex;flex-direction:column;gap:12px;
+  padding:18px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));border-top:6px solid var(--ink)}
+body.sheet-on{overflow:hidden}
+.sumstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.histbtn{border:none;background:none;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer}
+.histbtn .meta{text-decoration:underline dotted;text-underline-offset:3px}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -685,6 +703,13 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
     <button data-tab="entreno"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h18M6 8v8M18 8v8M3.5 10v4M20.5 10v4"/></svg>Entreno</button>
   </div>
 </nav>
+<div id="wkBar" class="wkbar" hidden>
+  <div class="wkbar-in">
+    <button type="button" id="wkBarGo" class="wkbar-info" aria-label="Ir al entreno"><span id="wkBarSes"></span><b id="wkBarTime" class="num">0:00</b></button>
+    <div class="wkbar-btns"><button type="button" id="wkPause">❚❚ Pausar</button><button type="button" id="wkEnd" class="end">Terminar</button></div>
+  </div>
+</div>
+<div id="sumSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sumTitle"><div class="sheet-in" id="sumBody"></div></div>
 <div id="restBar" class="restbar" hidden role="timer" aria-live="polite">
   <div class="restfill" id="restFill"></div>
   <div class="restrow">
@@ -2325,8 +2350,7 @@ function renderTrain(){
     clk.append(el("button",{class:"btn", type:"button", text:"▶ Empezar entreno", onclick: startWorkout}),
       el("span",{class:"small muted", text:"Cronometra la sesión y, al marcar cada serie con ✓, cuenta el descanso y pita al acabar. Mantén la app abierta."}));
   } else {
-    clk.append(el("div",{}, el("span",{class:"label", text:"Tiempo de entreno"}), el("b",{class:"num clockbig", id:"wkClock", text: hhmmss((Date.now() - draft.startedAt) / 1000)})),
-      el("span",{class:"small muted", text:`Empezaste a las ${new Date(draft.startedAt).toLocaleTimeString("es-ES", {hour:"2-digit", minute:"2-digit"})}. Descansos: ${mmss(REST_MAIN)} en los principales y ${mmss(REST_OTHER)} en el resto.`}));
+    clk.append(el("span",{class:"small", text:`En marcha desde las ${toHM(draft.startedAt)}. Arriba tienes el tiempo y los botones de pausar y terminar. Descansos: ${mmss(REST_MAIN)} en los principales y ${mmss(REST_OTHER)} en el resto.`}));
   }
   sc.append(clk);
   draft.ex.forEach((e, ei) => {
@@ -2348,7 +2372,7 @@ function renderTrain(){
       const ok = el("button",{type:"button", class:"setok", "aria-pressed":String(s.done), "aria-label":`Serie ${si+1} hecha`, text:"✓"});
       ok.onclick = () => {
         if (!s.reps && s.ph) { s.reps = String(s.ph); rI.value = s.reps; }
-        s.done = !s.done; ok.setAttribute("aria-pressed", String(s.done)); saveDraft();
+        s.done = !s.done; if (s.done) s.at = Date.now(); else delete s.at; ok.setAttribute("aria-pressed", String(s.done)); saveDraft();
         if (s.done){
           const lastSet = si === e.sets.length - 1, lastEx = ei === draft.ex.length - 1;
           if (!(lastSet && lastEx)){
@@ -2372,24 +2396,13 @@ function renderTrain(){
     const bench = w.ex.find(e => e.id === "bench" || e.id === "benchPause");
     const allSes = {...PROGRAMS[3].sessions, ...PROGRAMS[4].sessions};
     hl.append(el("div",{class:"item"},
-      el("div",{class:"name"}, el("div",{text:(allSes[w.session]?.n || w.session)}), el("div",{class:"meta num", text:`${dateName(w.date)}${w.dur >= 60 ? ` · ${Math.round(w.dur / 60)} min` : ""} · ${w.ex.reduce((a, e) => a + e.sets.length, 0)} series${bench ? ` · banca ${bench.sets[0].kg} kg × ${Math.max(...bench.sets.map(s => +s.reps||0))}` : ""}`})),
+      el("button",{type:"button", class:"name histbtn", "aria-label":"Editar horas de este entreno", onclick:() => editWorkoutTimes(w)}, el("div",{text:(allSes[w.session]?.n || w.session)}), el("div",{class:"meta num", text:`${dateName(w.date)}${w.start && w.end ? ` · ${toHM(w.start)}–${toHM(w.end)}` : ""}${w.dur >= 60 ? ` · ${Math.round(w.dur / 60)} min` : w.start ? "" : " · añadir horas"} · ${w.ex.reduce((a, e) => a + e.sets.length, 0)} series${bench ? ` · banca ${String(bench.sets[0].kg).replace(".", ",")} kg × ${Math.max(...bench.sets.map(s => +s.reps||0))}` : ""}`})),
       el("b",{class:"num", text: fmt(vol) + " kg"}),
       el("button",{class:"xbtn", "aria-label":"Borrar entreno", text:"×", onclick:() => { workouts = workouts.filter(x => x.id !== w.id); store.deleteWorkout(w.id); renderTrain(); renderHoy(); }})));
   });
 
   // material
   renderGear();
-}
-function finishWorkout(){
-  const ex = draft.ex.map(e => ({id:e.id, sets: e.sets.filter(s => +s.reps > 0).map(s => ({kg: +String(s.kg).replace(",", ".") || 0, reps: +s.reps}))})).filter(e => e.sets.length);
-  if (!ex.length){ toast("Apunta las reps de al menos una serie"); return; }
-  const w = {id: uid(), date: todayIso(), session: draft.session, ex, t: new Date().toISOString(), ...(draft.startedAt ? {dur: Math.round((Date.now() - draft.startedAt) / 1000)} : {})};
-  rest = null; try{ localStorage.removeItem("pym.rest"); }catch(e){} keepAwake(false); clearInterval(clockTimer); tickClock();
-  workouts.push(w); store.saveWorkout(w);
-  draft = null; pickedSession = null; try{ localStorage.removeItem("pym.draft"); }catch(e){}
-  renderTrain(); renderHoy(); window.scrollTo({top:0, behavior:"smooth"});
-  const tg = dayTarget(todayIso());
-  toast(`Entreno guardado${w.dur ? ` (${Math.round(w.dur / 60)} min)` : ""}. Hoy tu objetivo es ${fmt(tg.kcal)} kcal`);
 }
 /* ---------- cronómetro del entreno y descansos con alarma ---------- */
 const REST_MAIN = 150, REST_OTHER = 75;
@@ -2419,12 +2432,13 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 function startWorkout(){
   if (!draft) return;
   ensureAudio();
-  if (!draft.startedAt){ draft.startedAt = Date.now(); saveDraft(); }
-  keepAwake(true); runClock(); renderTrain();
+  if (!draft.startedAt){ draft.startedAt = Date.now(); draft.pausedMs = 0; draft.pausedAt = null; saveDraft(); }
+  keepAwake(true); runClock(); renderTrain(); renderWkBar(); toast("Entreno en marcha");
 }
 function runClock(){ clearInterval(clockTimer); clockTimer = setInterval(tickClock, 250); tickClock(); }
 function tickClock(){
-  const c = $("wkClock"); if (c && draft?.startedAt) c.textContent = hhmmss((Date.now() - draft.startedAt) / 1000);
+  const c = $("wkClock"); if (c && draft?.startedAt) c.textContent = hhmmss(elapsedSec());
+  const bt = $("wkBarTime"); if (bt && draft?.startedAt) bt.textContent = hhmmss(elapsedSec());
   const bar = $("restBar"); if (!rest){ bar.hidden = true; return; }
   bar.hidden = false;
   const left = (rest.end - Date.now()) / 1000;
@@ -2441,7 +2455,8 @@ function tickClock(){
 }
 function startRest(sec, label){
   ensureAudio();
-  if (draft && !draft.startedAt){ draft.startedAt = Date.now(); saveDraft(); keepAwake(true); const c = $("wkClockBox"); if (c) renderTrain(); }
+  if (draft && !draft.startedAt){ draft.startedAt = Date.now(); draft.pausedMs = 0; saveDraft(); keepAwake(true); const c = $("wkClockBox"); if (c) renderTrain(); renderWkBar(); }
+  if (draft?.pausedAt) togglePause();
   rest = {end: Date.now() + sec * 1000, total: sec, label, rang: false};
   try{ localStorage.setItem("pym.rest", JSON.stringify(rest)); }catch(e){}
   runClock();
@@ -2449,6 +2464,131 @@ function startRest(sec, label){
 $("restMinus").onclick = () => { if (rest){ rest.end -= 15000; rest.total = Math.max(15, rest.total - 15); tickClock(); } };
 $("restPlus").onclick = () => { if (rest){ rest.end += 15000; rest.total += 15; rest.rang = false; tickClock(); } };
 $("restSkip").onclick = () => { rest = null; try{ localStorage.removeItem("pym.rest"); }catch(e){} tickClock(); };
+/* ---------- barra fija del entreno, pausa, resumen final y edición de horas ---------- */
+function elapsedSec(d = draft){ if (!d?.startedAt) return 0; const now = d.pausedAt || Date.now(); return Math.max(0, (now - d.startedAt - (d.pausedMs || 0)) / 1000); }
+const toHM = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+function fromHM(dateIso, hm){ const [h, m] = String(hm || "").split(":").map(Number); if (!Number.isFinite(h) || !Number.isFinite(m)) return null; const d = new Date(dateIso + "T00:00:00"); d.setHours(h, m, 0, 0); return d.getTime(); }
+function sesName(key){ return ({...PROGRAMS[3].sessions, ...PROGRAMS[4].sessions})[key]?.n || key; }
+function renderWkBar(){
+  const on = !!draft?.startedAt, bar = $("wkBar");
+  bar.hidden = !on; document.body.classList.toggle("wk-on", on);
+  if (!on) return;
+  $("wkBarSes").textContent = draft.pausedAt ? `En pausa · ${sesName(draft.session)}` : sesName(draft.session);
+  $("wkPause").textContent = draft.pausedAt ? "▶ Seguir" : "❚❚ Pausar";
+  bar.classList.toggle("paused", !!draft.pausedAt);
+  $("wkBarTime").textContent = hhmmss(elapsedSec());
+}
+function togglePause(){
+  if (!draft?.startedAt) return;
+  if (draft.pausedAt){ draft.pausedMs = (draft.pausedMs || 0) + (Date.now() - draft.pausedAt); draft.pausedAt = null; keepAwake(true); toast("Entreno reanudado"); }
+  else { draft.pausedAt = Date.now(); rest = null; try{ localStorage.removeItem("pym.rest"); }catch(e){} keepAwake(false); toast("Entreno en pausa"); }
+  saveDraft(); renderWkBar(); tickClock();
+}
+$("wkPause").onclick = togglePause;
+$("wkEnd").onclick = () => openSummary();
+$("wkBarGo").onclick = () => go("entreno");
+
+function collectSets(){
+  return draft.ex.map(e => ({id:e.id, sets: e.sets.filter(s => +s.reps > 0).map(s => ({kg: +String(s.kg).replace(",", ".") || 0, reps: +s.reps}))})).filter(e => e.sets.length);
+}
+const score = (kind, s) => kind === "bw" || kind === "pull" && !s.kg ? s.reps : s.kg * (1 + s.reps / 30);
+function records(ex){
+  const out = [];
+  for (const e of ex){
+    const kind = EX[e.id]?.kind || "bar", best = e.sets.reduce((a, s) => score(kind, s) > score(kind, a) ? s : a, e.sets[0]);
+    let prev = null;
+    for (const w of workouts) for (const pe of w.ex) if (pe.id === e.id) for (const s of pe.sets) if (!prev || score(kind, s) > score(kind, prev)) prev = s;
+    if (prev && score(kind, best) > score(kind, prev) + 0.01) out.push(`${EX[e.id]?.n || e.id}: ${fmtKg(best.kg, kind)} × ${best.reps} (antes ${fmtKg(prev.kg, kind)} × ${prev.reps})`);
+  }
+  return out;
+}
+function avgRest(){
+  const ts = draft.ex.flatMap(e => e.sets.filter(s => s.done && s.at).map(s => s.at)).sort((a, b) => a - b), gaps = [];
+  for (let i = 1; i < ts.length; i++){ const g = (ts[i] - ts[i - 1]) / 1000; if (g > 10 && g < 600) gaps.push(g); }
+  return gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : null;
+}
+function closeSheet(){ $("sumSheet").hidden = true; document.body.classList.remove("sheet-on"); }
+function openSheet(){ $("sumSheet").hidden = false; document.body.classList.add("sheet-on"); setTimeout(() => $("sumSheet").querySelector("h2")?.focus(), 30); }
+function timeFields(dateIso, startMs, endMs){
+  const st = el("input",{type:"time", id:"sumStart", "aria-label":"Hora de inicio"}); st.value = toHM(startMs);
+  const en = el("input",{type:"time", id:"sumEnd", "aria-label":"Hora de fin"}); en.value = toHM(endMs);
+  const durOut = el("b",{class:"num clockbig", id:"sumDur"});
+  const calc = () => { let a = fromHM(dateIso, st.value), b = fromHM(dateIso, en.value); if (a == null || b == null) return null; if (b < a) b += 86400000; return {a, b}; };
+  return {st, en, durOut, calc};
+}
+function openSummary(){
+  if (!draft){ return; }
+  const ex = collectSets();
+  if (!ex.length){ toast("Apunta las reps de al menos una serie"); go("entreno"); return; }
+  const box = $("sumBody"); box.replaceChildren();
+  const now = draft.pausedAt || Date.now(), started = !!draft.startedAt;
+  const startMs = draft.startedAt || now - 60 * 60000, pausedMs = draft.pausedMs || 0;
+  const {st, en, durOut, calc} = timeFields(todayIso(), startMs, now);
+  let edited = false;
+  const upd = () => { const c = calc(); if (!c){ durOut.textContent = "—"; return; } const d = (c.b - c.a - (edited ? 0 : pausedMs)) / 1000; durOut.textContent = hhmmss(d); };
+  st.oninput = en.oninput = () => { edited = true; keepDur.checked = true; upd(); };
+  const keepDur = el("input",{type:"checkbox", id:"sumKeep"}); keepDur.checked = started;
+  const sets = ex.reduce((a, e) => a + e.sets.length, 0), vol = ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + s.kg * s.reps, 0), 0);
+  const recs = records(ex), ar = avgRest();
+  box.append(el("div",{class:"top"}, el("h2",{id:"sumTitle", tabindex:"-1", text:"Resumen del entreno"}), el("button",{class:"xbtn", type:"button", "aria-label":"Cerrar", text:"×", onclick: closeSheet})));
+  box.append(el("p",{class:"small muted", text: sesName(draft.session)}));
+  box.append(el("div",{class:"field"}, el("span",{class:"label", text:"Duración"}), durOut));
+  box.append(el("div",{class:"grid2"}, el("div",{class:"field"}, el("label",{for:"sumStart", text:"Empezaste"}), st), el("div",{class:"field"}, el("label",{for:"sumEnd", text:"Terminaste"}), en)));
+  if (!started) box.append(el("p",{class:"small", text:"No pulsaste «Empezar entreno»: pon las horas aproximadas si quieres guardar la duración."}));
+  else if (pausedMs > 30000) box.append(el("p",{class:"fine", text:`Se descuentan ${mmss(pausedMs / 1000)} de pausa (si cambias las horas, no se descuenta).`}));
+  box.append(el("label",{class:"small remember", for:"sumKeep"}, keepDur, " Guardar la duración"));
+  const st4 = el("div",{class:"sumstats"});
+  [[String(sets), "series"], [fmt(vol) + " kg", "levantados"], [ar ? mmss(ar) : "—", "descanso medio"], [String(recs.length), recs.length === 1 ? "récord" : "récords"]]
+    .forEach(([v, l]) => st4.append(el("div",{class:"mstat"}, el("b",{class:"num", text:v}), el("span",{text:l}))));
+  box.append(st4);
+  if (recs.length){ const ul = el("ul",{class:"tips"}); recs.forEach(r => ul.append(el("li",{class:"small", text:"🏆 " + r}))); box.append(el("div",{class:"field"}, el("span",{class:"label", text:"Nuevos récords"}), ul)); }
+  const skipped = draft.ex.reduce((a, e) => a + e.sets.filter(s => !(+s.reps > 0)).length, 0);
+  if (skipped) box.append(el("p",{class:"fine", text:`${skipped} series sin reps apuntadas no se guardan.`}));
+  const confirmBox = el("div",{class:"status", hidden:""}, "¿Descartar este entreno? Se borra lo apuntado hoy y no se guarda.",
+    el("div",{class:"row-actions", style:"margin-top:10px"}, el("button",{class:"btn small", type:"button", text:"Sí, descartar", onclick: discardWorkout}), el("button",{class:"btn small ghost", type:"button", text:"No", onclick:() => confirmBox.hidden = true})));
+  box.append(el("button",{class:"btn", type:"button", text:"Guardar entreno", onclick:() => {
+    const c = calc(); const t = keepDur.checked && c ? {start: c.a, end: c.b, dur: Math.round((c.b - c.a - (edited ? 0 : pausedMs)) / 1000)} : {};
+    saveWorkoutNow(ex, t);
+  }}));
+  box.append(el("div",{class:"row-actions"}, el("button",{class:"btn ghost", type:"button", text:"Seguir entrenando", onclick: closeSheet}), el("button",{class:"btn ghost", type:"button", text:"Descartar", onclick:() => confirmBox.hidden = false})));
+  box.append(confirmBox);
+  upd(); openSheet();
+}
+function endWorkoutState(){
+  rest = null; try{ localStorage.removeItem("pym.rest"); localStorage.removeItem("pym.draft"); }catch(e){}
+  keepAwake(false); clearInterval(clockTimer);
+  draft = null; pickedSession = null; closeSheet(); renderWkBar(); tickClock();
+}
+function saveWorkoutNow(ex, t){
+  const w = {id: uid(), date: todayIso(), session: draft.session, ex, t: new Date().toISOString(), ...t};
+  workouts.push(w); store.saveWorkout(w);
+  endWorkoutState(); renderTrain(); renderHoy(); go("entreno"); window.scrollTo({top:0, behavior:"smooth"});
+  toast(`Entreno guardado${w.dur >= 60 ? ` (${Math.round(w.dur / 60)} min)` : ""}. Hoy tu objetivo es ${fmt(dayTarget(todayIso()).kcal)} kcal`);
+}
+function discardWorkout(){ endWorkoutState(); renderTrain(); toast("Entreno descartado"); }
+function finishWorkout(){ openSummary(); }
+
+// Editar horas de un entreno ya guardado
+function editWorkoutTimes(w){
+  const box = $("sumBody"); box.replaceChildren();
+  const end0 = w.end || new Date(w.t || (w.date + "T20:00:00")).getTime(), start0 = w.start || (w.dur ? end0 - w.dur * 1000 : end0 - 3600000);
+  const {st, en, durOut, calc} = timeFields(w.date, start0, end0);
+  const upd = () => { const c = calc(); durOut.textContent = c ? hhmmss((c.b - c.a) / 1000) : "—"; };
+  st.oninput = en.oninput = upd;
+  box.append(el("div",{class:"top"}, el("h2",{tabindex:"-1", text:"Editar horas"}), el("button",{class:"xbtn", type:"button", "aria-label":"Cerrar", text:"×", onclick: closeSheet})));
+  box.append(el("p",{class:"small muted", text:`${sesName(w.session)} · ${dateName(w.date)}`}));
+  box.append(el("div",{class:"field"}, el("span",{class:"label", text:"Duración"}), durOut));
+  box.append(el("div",{class:"grid2"}, el("div",{class:"field"}, el("label",{for:"sumStart", text:"Empezaste"}), st), el("div",{class:"field"}, el("label",{for:"sumEnd", text:"Terminaste"}), en)));
+  box.append(el("button",{class:"btn", type:"button", text:"Guardar horas", onclick:() => {
+    const c = calc(); if (!c){ toast("Pon las dos horas"); return; }
+    Object.assign(w, {start: c.a, end: c.b, dur: Math.round((c.b - c.a) / 1000)}); store.saveWorkout(w); closeSheet(); renderTrain(); toast("Horas guardadas");
+  }}));
+  box.append(el("button",{class:"btn ghost", type:"button", text:"Cancelar", onclick: closeSheet}));
+  upd(); openSheet();
+}
+$("sumSheet").addEventListener("click", e => { if (e.target.id === "sumSheet") closeSheet(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sumSheet").hidden) closeSheet(); });
+
 
 /* ---------- detectar el material con fotos (IA) ---------- */
 const GEAR_SCHEMA = {type:"object", additionalProperties:false, required:["have","dbs_max","bar_total","landmine_disc","seen"], properties:{
@@ -2786,7 +2926,7 @@ fillMealSelect($("mfMeal")); fillMealSelect($("resMeal")); fillMealSelect($("fri
 const h0 = location.hash.slice(1); go(["hoy","foto","menu","entreno","plan"].includes(h0) ? h0 : "hoy");
 try{ const dr = JSON.parse(localStorage.getItem("pym.draft") || "null"); if (dr?.date === todayIso()) draft = dr; }catch(e){}
 try{ const rs = JSON.parse(localStorage.getItem("pym.rest") || "null"); if (rs && rs.end > Date.now() - 20000 && draft?.startedAt) rest = rs; }catch(e){}
-if (draft?.startedAt) runClock();
+if (draft?.startedAt){ runClock(); renderWkBar(); }
 renderPlan(); renderTrain(); renderHoy(); renderApiCard();
 (async () => {
   await store.init();
