@@ -270,6 +270,13 @@ details summary{cursor:pointer;font-weight:600;font-size:.88rem;color:var(--acce
 .minechip{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--accent-soft);color:var(--ink);font-size:.7rem;font-weight:700;vertical-align:middle}
 .myfoods{margin-top:6px}
 .myfoods summary{padding:8px 0}
+.addbar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.addbar .btn{padding:9px 6px;gap:5px}
+.scancam{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;max-width:100%}
+.scancam video{width:100%;height:100%;object-fit:cover;display:block}
+.scanframe{position:absolute;left:10%;right:10%;top:32%;bottom:32%;border:3px solid rgba(255,255,255,.9);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.nutri{flex-shrink:0;font-size:.72rem;font-weight:800;padding:3px 8px;border-radius:6px;color:#fff;background:#888}
+.nutri.n-a{background:#038141}.nutri.n-b{background:#85bb2f}.nutri.n-c{background:#e5a800;color:#1a1300}.nutri.n-d{background:#e67e00}.nutri.n-e{background:#e63e11}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -313,7 +320,21 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
     </div>
 
     <div class="card">
-      <div class="top"><h2>Comidas</h2><div class="row-actions" style="flex-wrap:nowrap"><button class="btn small" id="foodBtn" type="button">Buscar</button><button class="btn small ghost" id="manualBtn" type="button">A mano</button></div></div>
+      <h2>Comidas</h2>
+      <div class="addbar">
+        <button class="btn small" id="foodBtn" type="button">Buscar</button>
+        <button class="btn small" id="scanBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>Escanear</button>
+        <button class="btn small ghost" id="manualBtn" type="button">A mano</button>
+      </div>
+      <div id="scanPanel" class="foodpanel" hidden>
+        <div id="scanCam" class="scancam" hidden><video id="scanVideo" playsinline muted autoplay></video><span class="scanframe" aria-hidden="true"></span></div>
+        <p class="status" id="scanStatus" hidden></p>
+        <div class="field"><label for="scanCode">O escribe los números del código</label>
+          <div class="row-actions" style="flex-wrap:nowrap"><input id="scanCode" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej. 8410000000000"><button class="btn small" id="scanGo" type="button">Buscar</button></div></div>
+        <div id="scanResult" style="display:flex;flex-direction:column;gap:10px"></div>
+        <button class="linkbtn" id="scanClose" type="button">Cerrar escáner</button>
+        <p class="fine">Datos de Open Food Facts, una base abierta hecha por voluntarios: revisa que coincidan con la etiqueta. Cada producto escaneado se guarda en «Mis alimentos».</p>
+      </div>
       <div id="foodPanel" class="foodpanel" hidden>
         <div class="field"><label for="foodQ">Buscar alimento</label><input id="foodQ" type="search" autocomplete="off" placeholder="Ej. arroz, pechuga, yogur griego, plátano"><span class="hint">Lo que apuntes con «A mano» se guarda aquí como «Mío».</span></div>
         <div id="foodRes" class="foodres"></div>
@@ -339,6 +360,7 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
           <div class="field"><label for="mfF">Grasa</label><input id="mfF" type="number" min="0" step="0.1" inputmode="decimal"></div>
         </div>
         <div class="field"><label for="mfG">Cantidad en gramos <span class="muted">(opcional)</span></label><input id="mfG" type="number" min="1" inputmode="decimal" placeholder="Ej. 150"><span class="hint">Si la pones, al reutilizarlo podrás elegir otros gramos y la app recalcula.</span></div>
+        <input type="hidden" id="mfCode" value="">
         <label class="small remember" for="mfSave"><input type="checkbox" id="mfSave" checked> Guardar en «Mis alimentos» para buscarlo después</label>
         <div class="row-actions"><select id="mfMeal" aria-label="Comida"></select><button class="btn" type="submit">Añadir</button></div>
       </form>
@@ -371,6 +393,7 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
         <textarea id="hint" placeholder="Ej. frito en aceite de oliva, pechuga de 200 g, salsa de yogur. Sin foto, describe aquí lo que comiste."></textarea></div>
       <button class="btn" id="analyzeBtn">Calcular calorías</button>
       <button class="btn ghost" id="foodFromPhoto" type="button">Sin IA: buscar el alimento en la lista</button>
+      <button class="btn ghost" id="scanFromPhoto" type="button">Escanear código de barras</button>
       <button class="btn ghost" id="cancelBtn" type="button" hidden>Cancelar</button>
       <div class="status" id="aiStatus" hidden></div>
     </div>
@@ -787,15 +810,16 @@ function fillMealSelect(sel){
   sel.replaceChildren(...MEALS.map(([v,l]) => el("option",{value:v,text:l})));
   const h = new Date().getHours(); sel.value = h < 11 ? "desayuno" : h < 16 ? "comida" : h < 20 ? "merienda" : "cena";
 }
-$("manualBtn").onclick = () => { $("foodPanel").hidden = true; const f = $("manualForm"); f.hidden = !f.hidden; if (!f.hidden){ f.style.display = "flex"; $("mfName").focus(); } };
+$("manualBtn").onclick = () => { $("foodPanel").hidden = true; stopScan(); $("scanPanel").hidden = true; const f = $("manualForm"); f.hidden = !f.hidden; if (!f.hidden){ f.style.display = "flex"; $("mfName").focus(); } };
 $("manualForm").addEventListener("submit", e => {
   e.preventDefault();
   const name = $("mfName").value.trim() || "Alimento", k = num($("mfK").value)||0, p = num($("mfP").value)||0, c = num($("mfC").value)||0, f = num($("mfF").value)||0, g = num($("mfG").value);
   items.push({id:uid(), name, ...(g > 0 ? {g: r0(g)} : {}), kcal:k, p, c, f, meal:$("mfMeal").value});
   const keep = $("mfSave").checked;
   if (keep) saveMyFood(g > 0
-    ? {name, k: r1(k*100/g), p: r1(p*100/g), c: r1(c*100/g), f: r1(f*100/g), por: [["1 ración", r0(g)]]}
-    : {name, unit: true, k, p, c, f, por: []});
+    ? {name, k: r1(k*100/g), p: r1(p*100/g), c: r1(c*100/g), f: r1(f*100/g), por: [["1 ración", r0(g)]], ...($("mfCode").value ? {code: $("mfCode").value} : {})}
+    : {name, unit: true, k, p, c, f, por: [], ...($("mfCode").value ? {code: $("mfCode").value} : {})});
+  $("mfCode").value = "";
   e.target.reset(); $("mfSave").checked = true; fillMealSelect($("mfMeal")); e.target.hidden = true; saveDay(); toast(keep ? "Añadido y guardado en «Mis alimentos»" : "Añadido");
 });
 $("prevDay").onclick = () => { curDay = shift(curDay,-1); loadDay(); };
@@ -1272,7 +1296,7 @@ function searchFoods(q){
     .sort((a, b) => (!!b.mine - !!a.mine) || (b.key.startsWith(words[0]) - a.key.startsWith(words[0])) || a.name.length - b.name.length).slice(0, 25);
 }
 function openFoodPanel(){
-  $("manualForm").hidden = true;
+  $("manualForm").hidden = true; stopScan(); $("scanPanel").hidden = true;
   const p = $("foodPanel"); p.hidden = false; foodSel = null; $("foodQ").value = ""; renderFoodResults(); $("foodQ").focus();
 }
 function renderFoodResults(){
@@ -1325,6 +1349,118 @@ $("foodAdd").onclick = () => {
   foodSel = null; $("foodQ").value = ""; renderFoodResults(); $("foodQ").focus();
 };
 $("foodFromPhoto").onclick = () => { go("hoy"); openFoodPanel(); };
+
+/* ---------- escáner de código de barras (Open Food Facts) ---------- */
+const ZXING_URL = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
+let scanReader = null, scanStream = null, scanTimer = null, scanBusy = false, scanProd = null;
+function loadZxing(){
+  if (window.ZXing) return Promise.resolve(window.ZXing);
+  return new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = ZXING_URL; sc.onload = () => window.ZXing ? ok(window.ZXing) : ko(new Error("zxing")); sc.onerror = () => ko(new Error("zxing")); document.head.append(sc); });
+}
+function scanMsg(t, err){ const s = $("scanStatus"); s.textContent = t; s.classList.toggle("err", !!err); s.hidden = !t; }
+function stopScan(){
+  clearInterval(scanTimer); scanTimer = null;
+  try{ scanReader?.reset(); }catch(e){} scanReader = null;
+  try{ scanStream?.getTracks().forEach(t => t.stop()); }catch(e){} scanStream = null;
+  const v = $("scanVideo"); try{ v.srcObject = null; }catch(e){} $("scanCam").hidden = true;
+}
+async function startScan(){
+  $("scanResult").replaceChildren(); scanProd = null;
+  if (!STANDALONE){ scanMsg("El escáner funciona en la app de GitHub (oscarpdlc-eng.github.io/plato-y-musculo). Aquí puedes escribir el código, pero no se puede consultar la base de productos.", true); return; }
+  if (!navigator.mediaDevices?.getUserMedia){ scanMsg("Este navegador no deja usar la cámara. Escribe los números del código de barras.", true); return; }
+  stopScan(); $("scanCam").hidden = false; scanMsg("Apunta al código de barras y mantén el móvil quieto…");
+  const v = $("scanVideo");
+  try{
+    if ("BarcodeDetector" in window && (await BarcodeDetector.getSupportedFormats?.() || []).includes("ean_13")){
+      // Detector nativo (Android/Chrome): más rápido y sin descargar nada.
+      scanStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}, audio:false});
+      v.srcObject = scanStream; await v.play();
+      const det = new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});
+      scanTimer = setInterval(async () => { if (scanBusy || v.readyState < 2) return; try{ const r = await det.detect(v); if (r[0]?.rawValue) gotCode(r[0].rawValue); }catch(e){} }, 250);
+    } else {
+      const ZX = await loadZxing();
+      const hints = new Map(); hints.set(ZX.DecodeHintType.POSSIBLE_FORMATS, [ZX.BarcodeFormat.EAN_13, ZX.BarcodeFormat.EAN_8, ZX.BarcodeFormat.UPC_A, ZX.BarcodeFormat.UPC_E]);
+      scanReader = new ZX.BrowserMultiFormatReader(hints, 200);
+      await scanReader.decodeFromConstraints({video:{facingMode:"environment"}, audio:false}, v, r => { if (r && !scanBusy) gotCode(r.getText()); });
+    }
+  }catch(e){
+    stopScan();
+    const n = e?.name || "";
+    scanMsg(n === "NotAllowedError" ? "No hay permiso para la cámara. Actívalo en Ajustes → Safari → Cámara (o en el aviso del navegador) y vuelve a pulsar «Escanear». También puedes escribir el código." :
+      n === "NotFoundError" ? "No se encontró ninguna cámara. Escribe los números del código de barras." :
+      e?.message === "zxing" ? "No se pudo cargar el lector (¿sin conexión?). Escribe los números del código." :
+      "No se pudo abrir la cámara. Escribe los números del código de barras.", true);
+  }
+}
+function gotCode(code){
+  code = String(code).replace(/\D/g, ""); if (code.length < 8) return;
+  scanBusy = true; stopScan(); try{ navigator.vibrate?.(60); }catch(e){}
+  $("scanCode").value = code; lookupCode(code).finally(() => { scanBusy = false; });
+}
+const kcalOf = n => n["energy-kcal_100g"] ?? (n["energy_100g"] != null ? n["energy_100g"] / 4.184 : null);
+function gramsOf(q){ const m = String(q || "").replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(kg|g|gr|ml|cl|l)\b/i); if (!m) return 0; const v = +m[1], u = m[2].toLowerCase(); return u === "kg" || u === "l" ? v * 1000 : u === "cl" ? v * 10 : v; }
+async function lookupCode(code){
+  const box = $("scanResult"); box.replaceChildren();
+  const mine = myFoods.find(f => f.code === code);
+  if (mine){ scanMsg(""); showProduct({...mine, fromMine: true}); return; }
+  if (!STANDALONE){ scanMsg("Este producto no está en «Mis alimentos». Consulta la base de productos desde la app de GitHub.", true); return; }
+  scanMsg("Buscando el producto…");
+  let data;
+  try{
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=code,product_name,product_name_es,brands,quantity,serving_size,serving_quantity,nutriments,nutriscore_grade`);
+    data = await r.json();
+  }catch(e){ scanMsg("No hay conexión para consultar el producto. Vuelve a probar o apúntalo a mano.", true); notFound(code); return; }
+  const p = data?.product, n = p?.nutriments || {};
+  const k = n ? kcalOf(n) : null;
+  if (!p || data.status === 0 || k == null){ scanMsg(p ? "El producto existe pero no tiene datos nutricionales." : "Este producto no está en la base de datos.", true); notFound(code, p); return; }
+  scanMsg("");
+  const name = (p.product_name_es || p.product_name || "Producto " + code).trim();
+  const brand = String(p.brands || "").split(",")[0].trim();
+  const por = [], sq = +p.serving_quantity || gramsOf(p.serving_size), pq = gramsOf(p.quantity);
+  if (sq > 0) por.push(["1 porción", Math.round(sq)]);
+  if (pq > 0 && pq !== sq && pq <= 2000) por.push(["envase entero", Math.round(pq)]);
+  showProduct({name: brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${name} (${brand})` : name, k: r1(k), p: r1(+n.proteins_100g || 0), c: r1(+n.carbohydrates_100g || 0), f: r1(+n.fat_100g || 0),
+    sugar: n.sugars_100g, salt: n.salt_100g, nutri: p.nutriscore_grade, quantity: p.quantity, por, code});
+}
+function notFound(code, p){
+  const box = $("scanResult");
+  box.append(el("p",{class:"small", text:`Código ${code}. Si lo apuntas a mano con los datos de la etiqueta, queda guardado con este código y la próxima vez saldrá al escanearlo.`}),
+    el("button",{class:"btn", type:"button", text:"Apuntarlo a mano", onclick:() => {
+      $("scanPanel").hidden = true; const f = $("manualForm"); f.hidden = false; f.style.display = "flex";
+      $("mfName").value = (p?.product_name_es || p?.product_name || "").trim(); $("mfCode").value = code; $("mfSave").checked = true; $("mfName").focus();
+    }}));
+}
+function showProduct(f){
+  scanProd = f; const box = $("scanResult"); box.replaceChildren();
+  const head = el("div",{class:"ex-head"}, el("h3",{text:f.name}), f.nutri && /^[a-e]$/.test(f.nutri) ? el("span",{class:"nutri n-" + f.nutri, text:"Nutri-Score " + f.nutri.toUpperCase()}) : null);
+  box.append(head);
+  box.append(el("p",{class:"small muted num", text:`Por 100 g: ${fmt(f.k)} kcal · P ${fmt(f.p)} g · C ${fmt(f.c)} g · G ${fmt(f.f)} g` + (f.sugar != null ? ` · azúcares ${fmt(+f.sugar)} g` : "") + (f.salt != null ? ` · sal ${String(r1(+f.salt)).replace(".", ",")} g` : "")}));
+  if (f.fromMine) box.append(el("p",{class:"fine", text:"Guardado en «Mis alimentos»."}));
+  const chips = el("div",{class:"chips"}); [...(f.por || []), ["100 g", 100]].forEach(([l, g]) => chips.append(el("button",{type:"button", class:"chipbtn", text:`${l} (${fmt(g)} g)`, onclick:() => { $("scanG").value = g; scanPrev(); }})));
+  box.append(chips);
+  const gi = el("input",{type:"number", id:"scanG", min:"1", inputmode:"decimal"}); gi.value = f.por?.[0]?.[1] || 100; gi.oninput = scanPrev;
+  const ms = el("select",{id:"scanMeal"}); fillMealSelect(ms);
+  box.append(el("div",{class:"grid2"}, el("div",{class:"field"}, el("label",{for:"scanG", text:"Gramos"}), gi), el("div",{class:"field"}, el("label",{for:"scanMeal", text:"Comida"}), ms)));
+  box.append(el("p",{class:"small num", id:"scanPrev"}));
+  box.append(el("div",{class:"row-actions"}, el("button",{class:"btn", type:"button", text:"Añadir", onclick: addScanned}), el("button",{class:"btn ghost", type:"button", text:"Escanear otro", onclick: startScan})));
+  scanPrev();
+}
+function scanPrev(){ const f = scanProd, g = Math.max(0, num($("scanG")?.value) || 0), m = g / 100; if (f && $("scanPrev")) $("scanPrev").textContent = `${fmt(f.k*m)} kcal · P ${fmt(f.p*m)} g · C ${fmt(f.c*m)} g · G ${fmt(f.f*m)} g`; }
+function addScanned(){
+  const f = scanProd, g = num($("scanG").value); if (!f || !g || g <= 0){ toast("Pon los gramos"); return; }
+  const m = g / 100;
+  items.push({id: uid(), name: f.name, g: r0(g), kcal: r0(f.k*m), p: r1(f.p*m), c: r1(f.c*m), f: r1(f.f*m), meal: $("scanMeal").value});
+  if (!f.fromMine) saveMyFood({name: f.name, k: f.k, p: f.p, c: f.c, f: f.f, por: f.por || [], code: f.code});
+  pushRecent(f.name); saveDay(); toast(`Añadido: ${fmt(g)} g de ${f.name}`);
+  $("scanResult").replaceChildren(); $("scanCode").value = ""; scanProd = null; $("scanPanel").hidden = true;
+}
+function openScan(){ $("foodPanel").hidden = true; $("manualForm").hidden = true; $("scanPanel").hidden = false; $("scanCode").value = ""; startScan(); }
+$("scanBtn").onclick = () => { if (!$("scanPanel").hidden){ stopScan(); $("scanPanel").hidden = true; return; } openScan(); };
+$("scanClose").onclick = () => { stopScan(); $("scanPanel").hidden = true; };
+$("scanGo").onclick = () => { const c = $("scanCode").value.replace(/\D/g, ""); if (c.length < 8){ toast("El código tiene 8 o 13 números"); return; } stopScan(); lookupCode(c); };
+$("scanCode").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("scanGo").click(); } });
+$("scanFromPhoto").onclick = () => { go("hoy"); openScan(); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopScan(); });
 
 /* ---------- menú y recetas ---------- */
 const DISH_SCHEMA = {type:"object", additionalProperties:false, required:["dishes","note"], properties:{
@@ -2183,6 +2319,7 @@ function go(v){
   document.querySelectorAll("[data-view]").forEach(s => { s.hidden = s.dataset.view !== v; });
   document.querySelectorAll("[data-tab]").forEach(b => b.dataset.tab === v ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   $("datebar").style.visibility = v === "hoy" ? "visible" : "hidden";
+  if (v !== "hoy" && typeof stopScan === "function") stopScan();
   if (v === "menu"){ renderMenu(); if (mView !== "hoy") setMView(mView); }
   if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
   window.scrollTo({top:0});
