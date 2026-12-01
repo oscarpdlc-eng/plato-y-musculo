@@ -25,21 +25,25 @@
 <style>
 /* Layout: columna de app móvil (máx. 560px), cabecera de fecha, contenido por pestañas y barra inferior fija. */
 :root{
-  --bg:#F3F5EF; --surface:#FFFFFF; --surface-2:#E8ECE2; --ink:#18211B; --muted:#5C6A60; --line:#D5DBCD;
-  --accent:#2E6B45; --accent-ink:#FFFFFF; --accent-soft:#DCEBDF;
-  --prot:#C8492F; --carb:#C98A12; --fat:#3A66AC; --warn:#A5531A; --bad:#B3261E;
+  /* Paleta «mercado y deporte»: papel frío, tinta, cobalto de marca y colores de macros como en un puesto de fruta. */
+  --bg:#F2F3EE; --surface:#FFFFFF; --surface-2:#E7E8E1; --ink:#15171C; --muted:#5D616B; --line:#CFD1C8;
+  --accent:#2445D4; --accent-ink:#FFFFFF; --accent-soft:#DDE3FF;
+  --prot:#E2502C; --carb:#E9A800; --fat:#13A08F; --good:#16A05A; --warn:#C25E14; --bad:#C62A1F;
+  --hero:#2445D4; --hero-ink:#FFFFFF; --hero-track:rgba(255,255,255,.22);
   --display:"Archivo", "Arial Narrow", system-ui, sans-serif;
   --body:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
   --r:14px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#101512; --surface:#18201B; --surface-2:#222C25; --ink:#E9EEE7; --muted:#9AA89D; --line:#2E3A32;
-  --accent:#6FBF8B; --accent-ink:#0D1610; --accent-soft:#1F3427;
-  --prot:#F07A5E; --carb:#E8B342; --fat:#79A2E6; --warn:#E39A5B; --bad:#F2867D; color-scheme:dark;}}
+  --bg:#0E1014; --surface:#171A20; --surface-2:#22262E; --ink:#F0F1F3; --muted:#9CA1AC; --line:#2F343D;
+  --accent:#7D94FF; --accent-ink:#0B0F1F; --accent-soft:#1E2649;
+  --prot:#FF7C55; --carb:#FFC83A; --fat:#40D3C0; --good:#47D38A; --warn:#F09A55; --bad:#FF7A70;
+  --hero:#2B48C9; --hero-ink:#FFFFFF; --hero-track:rgba(255,255,255,.2); color-scheme:dark;}}
 :root[data-theme="dark"]{
-  --bg:#101512; --surface:#18201B; --surface-2:#222C25; --ink:#E9EEE7; --muted:#9AA89D; --line:#2E3A32;
-  --accent:#6FBF8B; --accent-ink:#0D1610; --accent-soft:#1F3427;
-  --prot:#F07A5E; --carb:#E8B342; --fat:#79A2E6; --warn:#E39A5B; --bad:#F2867D; color-scheme:dark;}
+  --bg:#0E1014; --surface:#171A20; --surface-2:#22262E; --ink:#F0F1F3; --muted:#9CA1AC; --line:#2F343D;
+  --accent:#7D94FF; --accent-ink:#0B0F1F; --accent-soft:#1E2649;
+  --prot:#FF7C55; --carb:#FFC83A; --fat:#40D3C0; --good:#47D38A; --warn:#F09A55; --bad:#FF7A70;
+  --hero:#2B48C9; --hero-ink:#FFFFFF; --hero-track:rgba(255,255,255,.2); color-scheme:dark;}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;
@@ -218,7 +222,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.88rem;color:var(--acce
 .wday-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .wday-head > div{display:flex;gap:8px;align-items:center}
 .wday-foot select{padding:6px 10px;font-size:.85rem;width:auto}
-.ok{color:var(--accent);font-weight:700}
+.ok{color:var(--good);font-weight:700}
 .warnTxt{color:var(--warn);font-weight:700}
 .slot{display:grid;grid-template-columns:84px 1fr;gap:8px;align-items:start;padding:6px 0;border-top:1px solid var(--line)}
 .slot-meal{font-size:.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding-top:4px}
@@ -243,9 +247,9 @@ details summary{cursor:pointer;font-weight:600;font-size:.88rem;color:var(--acce
 .mcell .mval{font-size:.66rem;font-weight:700;line-height:1.1}
 .mcell.istoday{border-color:var(--ink);border-width:2px}
 .mcell.sel{outline:2px solid var(--accent);outline-offset:1px}
-.mcell.good{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}
+.mcell.good{background:color-mix(in srgb,var(--good) 28%,var(--surface))}
 .mcell.over{background:color-mix(in srgb,var(--prot) 24%,var(--surface))}
-.mcell.under{background:color-mix(in srgb,var(--fat) 24%,var(--surface))}
+.mcell.under{background:color-mix(in srgb,var(--accent) 24%,var(--surface))}
 .mcell.today,.mcell.planned{background:var(--surface-2)}
 .mbar{position:absolute;left:0;bottom:0;height:3px;background:var(--ink);opacity:.35}
 .pdot{width:6px;height:6px;border-radius:50%;background:var(--prot);display:inline-block}
@@ -253,19 +257,19 @@ details summary{cursor:pointer;font-weight:600;font-size:.88rem;color:var(--acce
 .mstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .mstat{display:flex;flex-direction:column;align-items:center;gap:0;padding:8px 4px;border-radius:10px;font-size:.72rem;text-align:center;background:var(--surface-2)}
 .mstat b{font-family:var(--display);font-size:1.3rem}
-.mstat.good{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}
+.mstat.good{background:color-mix(in srgb,var(--good) 28%,var(--surface))}
 .mstat.over{background:color-mix(in srgb,var(--prot) 24%,var(--surface))}
-.mstat.under{background:color-mix(in srgb,var(--fat) 24%,var(--surface))}
+.mstat.under{background:color-mix(in srgb,var(--accent) 24%,var(--surface))}
 .mmsg{font-weight:700;padding:8px 10px;border-radius:10px;background:var(--surface-2)}
-.mmsg.good{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}
+.mmsg.good{background:color-mix(in srgb,var(--good) 28%,var(--surface))}
 .mmsg.over{background:color-mix(in srgb,var(--prot) 24%,var(--surface))}
-.mmsg.under{background:color-mix(in srgb,var(--fat) 24%,var(--surface))}
+.mmsg.under{background:color-mix(in srgb,var(--accent) 24%,var(--surface))}
 .legend{display:flex;flex-wrap:wrap;gap:12px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .lg{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid var(--line)}
-.lg.good{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}
+.lg.good{background:color-mix(in srgb,var(--good) 28%,var(--surface))}
 .lg.over{background:color-mix(in srgb,var(--prot) 24%,var(--surface))}
-.lg.under{background:color-mix(in srgb,var(--fat) 24%,var(--surface))}
+.lg.under{background:color-mix(in srgb,var(--accent) 24%,var(--surface))}
 .lg.planned{background:var(--surface-2)}
 .foodpanel{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:12px;background:var(--bg)}
 .foodres{display:flex;flex-direction:column;max-height:340px;overflow-y:auto}
@@ -364,6 +368,19 @@ body.sheet-on{overflow:hidden}
 .sumstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .histbtn{border:none;background:none;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer}
 .histbtn .meta{text-decoration:underline dotted;text-underline-offset:3px}
+/* Tarjeta de calorías de «Hoy» en color de marca */
+.sumcard{background:var(--hero);color:var(--hero-ink);border-color:var(--hero)}
+.sumcard .muted,.sumcard .small .muted{color:var(--hero-ink);opacity:.78}
+.sumcard .bar{background:var(--hero-track)}
+.sumcard .ring circle:first-child{stroke:var(--hero-track)}
+.sumcard .daychip{background:rgba(255,255,255,.18);color:var(--hero-ink)}
+.sumcard .over{color:#FFD2C4}
+/* Bordes más marcados y sin sombras */
+.card{border:1.5px solid var(--line);box-shadow:none}
+.btn:not(.ghost){box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.btn.ghost{border:1.5px solid var(--line);background:var(--surface)}
+.seg{border:1.5px solid var(--line);background:var(--surface-2)}
+nav.tabs{border-top:2px solid var(--ink)}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -393,7 +410,7 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
       <span>Los objetivos que ves son de un <b>perfil de ejemplo</b>. Pon tus datos para calcular los tuyos.</span>
       <button class="btn small" data-go="plan">Poner mis datos</button>
     </div>
-    <div class="card">
+    <div class="card sumcard">
       <div class="summary">
         <div class="ring" aria-label="Calorías del día">
           <svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="56" fill="none" stroke="var(--surface-2)" stroke-width="14"/><circle id="ringArc" cx="66" cy="66" r="56" fill="none" stroke="var(--accent)" stroke-width="14" stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="351.86"/></svg>
@@ -894,7 +911,7 @@ function renderHoy(){
   $("kcalEaten").textContent = fmt(t.k); $("kcalGoal").textContent = fmt(tg.kcal);
   const C = 351.86, frac = Math.min(1, t.k / tg.kcal);
   const arc = $("ringArc"); arc.setAttribute("stroke-dashoffset", String(C * (1 - frac)));
-  arc.setAttribute("stroke", left < 0 ? "var(--warn)" : "var(--accent)");
+  arc.setAttribute("stroke", left < 0 ? "#FFB49C" : "#FFFFFF");
   [["P",t.p,tg.prot],["C",t.c,tg.carb],["F",t.f,tg.fat]].forEach(([k,v,g]) => {
     $("m"+k).textContent = `${fmt(v)} / ${fmt(g)} g`;
     $("b"+k).style.width = Math.min(100, g ? v/g*100 : 0) + "%";
