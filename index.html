@@ -1021,7 +1021,7 @@ Nombres en español. Si no hay comida, devuelve "items":[] y explícalo en "note
     if (result.length) setTimeout(() => $("resultCard").scrollIntoView({behavior:"smooth", block:"start"}), 50);
   }catch(e){
     if (e?.code === "cancelled" || e?.name === "AbortError") status("Análisis cancelado.", false);
-    else status((ERR[e?.code] || "No se pudo completar el análisis. Inténtalo de nuevo.") + (e?.code ? "" : ` (${String(e?.message || e).slice(0, 120)})`), true);
+    else status(e?.code ? errText(e, "No se pudo completar el análisis. Inténtalo de nuevo.") : `No se pudo completar el análisis. (${String(e?.message || e).slice(0, 120)})`, true);
     if (e?.code === "not_granted" || e?.code === "sampling_disabled") sample = null;
   }finally{ clearInterval(timer); btn.disabled = false; btn.hidden = false; $("cancelBtn").hidden = true; aiCtl = null; }
 };
@@ -1073,31 +1073,44 @@ function looseJson(text){
   if (a >= 0 && b > a){ try{ return JSON.parse(text.slice(a, b + 1)); }catch(e){} }
   throw {code:"invalid_json"};
 }
+// Modelos de Gemini a probar, en orden: el elegido (o el rápido más reciente) y, si está saturado, el «lite».
+function geminiModels(){
+  const first = (lsGet("pym.gmodel") || "gemini-flash-latest").trim().replace(/^models\//, "");
+  return [...new Set([first, "gemini-flash-latest", "gemini-flash-lite-latest"])];
+}
+const sleep = (ms, signal) => new Promise((ok, ko) => { const t = setTimeout(ok, ms); signal?.addEventListener?.("abort", () => { clearTimeout(t); ko({code:"cancelled"}); }, {once:true}); });
 async function geminiJson(prompt, file, signal){
   const parts = [];
   if (file) parts.push({inline_data:{mime_type:"image/jpeg", data: await toJpegB64(file)}});
   parts.push({text: prompt + "\nResponde únicamente con el JSON, sin ningún texto antes ni después."});
-  const model = (lsGet("pym.gmodel") || "gemini-flash-latest").trim().replace(/^models\//, "");
-  let res;
-  try{
-    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {method:"POST",
-      headers:{"content-type":"application/json", "x-goog-api-key": apiKey()},
-      body: JSON.stringify({contents:[{role:"user", parts}], generationConfig:{responseMimeType:"application/json", temperature:0.4, maxOutputTokens:8192}}), signal});
-  }catch(e){ throw {code: e?.name === "AbortError" ? "cancelled" : "network"}; }
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok){
-    const msg = body?.error?.message || "", st = body?.error?.status || "";
-    const code = /api key|API_KEY/i.test(msg) || res.status === 401 || res.status === 403 ? "api_key"
-      : res.status === 429 || st === "RESOURCE_EXHAUSTED" ? "gemini_quota"
-      : res.status === 404 ? "gemini_model" : res.status >= 500 ? "overloaded" : "api_error";
-    throw {code, message: msg};
+  const body0 = JSON.stringify({contents:[{role:"user", parts}], generationConfig:{responseMimeType:"application/json", temperature:0.4, maxOutputTokens:8192}});
+  let lastErr = null;
+  for (const model of geminiModels()){
+    // Hasta 3 intentos por modelo si Google dice que está saturado (5xx); con límite (429) o modelo inexistente (404) pasa al siguiente.
+    for (let attempt = 0; attempt < 3; attempt++){
+      let res;
+      try{
+        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {method:"POST",
+          headers:{"content-type":"application/json", "x-goog-api-key": apiKey()}, body: body0, signal});
+      }catch(e){ throw {code: e?.name === "AbortError" ? "cancelled" : "network"}; }
+      const body = await res.json().catch(() => ({}));
+      if (res.ok){
+        if (body?.promptFeedback?.blockReason) throw {code:"refused"};
+        const cand = body?.candidates?.[0];
+        if (!cand || cand.finishReason === "SAFETY") throw {code:"refused"};
+        const text = (cand.content?.parts || []).map(x => x.text || "").join("");
+        if (!text.trim()){ lastErr = {code:"empty_completion", message:`${model}: respuesta vacía`}; break; }
+        return looseJson(text);
+      }
+      const msg = body?.error?.message || `HTTP ${res.status}`, st = body?.error?.status || "";
+      if (/api key|API_KEY/i.test(msg) || res.status === 401 || res.status === 403) throw {code:"api_key", message: msg};
+      if (res.status === 429 || st === "RESOURCE_EXHAUSTED"){ lastErr = {code:"gemini_quota", message:`${model}: ${msg}`}; break; }
+      if (res.status === 404){ lastErr = {code:"gemini_model", message:`${model}: ${msg}`}; break; }
+      if (res.status >= 500){ lastErr = {code:"overloaded", message:`${model}: ${msg}`}; if (attempt < 2) await sleep(1500 * (attempt + 1), signal); continue; }
+      throw {code:"api_error", message:`${model}: ${msg}`};
+    }
   }
-  if (body?.promptFeedback?.blockReason) throw {code:"refused"};
-  const cand = body?.candidates?.[0];
-  if (!cand || cand.finishReason === "SAFETY") throw {code:"refused"};
-  const text = (cand.content?.parts || []).map(x => x.text || "").join("");
-  if (!text.trim()) throw {code:"empty_completion"};
-  return looseJson(text);
+  throw lastErr || {code:"overloaded"};
 }
 async function apiJson(prompt, file, schema = FOOD_SCHEMA, signal){
   if (provider() === "gemini") return geminiJson(prompt, file, signal);
@@ -1125,12 +1138,18 @@ async function apiJson(prompt, file, schema = FOOD_SCHEMA, signal){
 Object.assign(ERR, {
   api_key:"La clave de API no es válida. Revísala en «Mi plan».",
   no_credit:"Tu cuenta de la API no tiene saldo. Añade crédito en console.anthropic.com.",
-  overloaded:"El servicio está saturado ahora mismo. Prueba en un minuto.",
+  overloaded:"Google dice que Gemini está saturado ahora mismo (ya lo he reintentado varias veces y con el modelo de reserva). Prueba en unos minutos o apúntalo con «Buscar alimento».",
   network:"No hay conexión a internet.",
   gemini_quota:"Has llegado al límite gratuito de Gemini por ahora. Espera un minuto (o hasta mañana si es el límite diario) y vuelve a probar.",
   gemini_model:"Ese modelo de Gemini no existe. Revisa «Avanzado» en «Mi plan» o déjalo vacío.",
   api_error:"La API rechazó la petición. Prueba con otra foto."
 });
+// Texto de error para el usuario, con el detalle técnico del servicio si lo hay.
+function errText(e, fallback){
+  const base = ERR[e?.code] || fallback;
+  const det = e?.message && ["overloaded","api_error","gemini_quota","gemini_model","empty_completion","network"].includes(e?.code) ? ` [${String(e.message).slice(0, 140)}]` : "";
+  return base + det;
+}
 function renderApiCard(){
   $("apiCard").hidden = !STANDALONE;
   const g = provider() === "gemini";
@@ -1694,7 +1713,7 @@ ${RULES}`;
     shown = {dishes, note: String(data?.note || ""), kind};
     renderDishes();
   }catch(e){
-    st.classList.add("err"); st.textContent = ERR[e?.code] || "No se pudo preparar la propuesta. Inténtalo de nuevo.";
+    st.classList.add("err"); st.textContent = errText(e, "No se pudo preparar la propuesta. Inténtalo de nuevo.");
     if (e?.code === "not_granted" || e?.code === "sampling_disabled") sample = null;
   }finally{ btn.disabled = false; }
 }
@@ -2618,7 +2637,7 @@ Responde SOLO con JSON así: {"have":{"barbell":true,"bench":false,...},"dbs_max
     if (+data?.landmine_disc > 0) $("eqLm").value = +data.landmine_disc;
     gearFields();
     st.textContent = found.length ? `Detectado: ${found.join(", ")}. ${String(data?.seen || "")} Revisa la lista (puedes hacer más fotos de otras zonas: se irán sumando) y pulsa «Guardar y montar mi rutina».` : `No he reconocido material de la lista. ${String(data?.seen || "")} Prueba con otra foto o márcalo a mano.`;
-  }catch(e){ st.classList.add("err"); st.textContent = ERR[e?.code] || "No se pudo analizar la foto. Inténtalo de nuevo o marca el material a mano."; }
+  }catch(e){ st.classList.add("err"); st.textContent = errText(e, "No se pudo analizar la foto. Inténtalo de nuevo o marca el material a mano."); }
 }
 $("gearCam").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) detectGear(f); };
 $("gearGal").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) detectGear(f); };
