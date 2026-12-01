@@ -1,6 +1,6 @@
-# Plato y Músculo
+# Plan
 
-App web para contar calorías con una foto, calcular tu plan de nutrición, planificar el menú y llevar el entreno.
+Plan: app web para contar calorías con una foto, calcular tu plan de nutrición, planificar el menú y llevar el entreno.
 
 **Abrir la app:** https://oscarpdlc-eng.github.io/plato-y-musculo/
 
