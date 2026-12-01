@@ -385,6 +385,8 @@ nav.tabs{border-top:2px solid var(--ink)}
 .empty-meal{border-style:dashed}
 #meals{gap:10px!important}
 .warnbox{padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--warn) 14%,var(--surface))}
+.itembtn{border:none;background:none;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer;min-width:0}
+.itembtn .meta{color:var(--muted)}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -935,7 +937,7 @@ function renderHoy(){
     if (!list.length) sec.append(el("p",{class:"small muted mealnone",text:"Nada apuntado"}));
     for (const it of list){
       sec.append(el("div",{class:"item"},
-        el("div",{class:"name"}, el("div",{text:it.name}), el("div",{class:"meta num",text:`${it.g ? fmt(it.g)+" g · " : ""}P ${fmt(it.p)} · C ${fmt(it.c)} · G ${fmt(it.f)}`})),
+        el("button",{type:"button",class:"name itembtn","aria-label":`Editar ${it.name}`,onclick:()=>openItemEdit(it)}, el("div",{text:it.name}), el("div",{class:"meta num",text:`${it.g ? fmt(it.g)+" g · " : ""}P ${fmt(it.p)} · C ${fmt(it.c)} · G ${fmt(it.f)} · ✎ editar`})),
         el("b",{class:"num",text:fmt(it.kcal)}),
         el("button",{class:"xbtn","aria-label":"Quitar "+it.name,text:"×",onclick:()=>{ items = items.filter(x => x.id !== it.id); saveDay(); }})));
     }
@@ -2610,6 +2612,44 @@ function saveWorkoutNow(ex, t){
 function discardWorkout(){ endWorkoutState(); renderTrain(); toast("Entreno descartado"); }
 function finishWorkout(){ openSummary(); }
 
+// Editar un alimento ya apuntado en el día (nombre, comida, gramos, kcal y macros)
+function openItemEdit(it){
+  const box = $("sumBody"); box.replaceChildren();
+  const numIn = (id, v, step) => { const i = el("input",{type:"number", id, min:"0", step: step || "0.1", inputmode:"decimal"}); i.value = v ?? ""; return i; };
+  const name = el("input",{type:"text", id:"edName", autocomplete:"off"}); name.value = it.name;
+  const meal = el("select",{id:"edMeal"}); MEALS.forEach(([v, l]) => meal.append(el("option",{value:v, text:l}))); meal.value = it.meal || "comida";
+  const g = numIn("edG", it.g || "", "1"), k = numIn("edK", it.kcal, "1"), p = numIn("edP", it.p), c = numIn("edC", it.c), f = numIn("edF", it.f);
+  // Si cambias los gramos, recalcula kcal y macros en proporción a los valores originales.
+  const base = {g: +it.g || 0, k: +it.kcal || 0, p: +it.p || 0, c: +it.c || 0, f: +it.f || 0};
+  g.oninput = () => { const ng = num(g.value); if (!base.g || !ng) return; const m = ng / base.g; k.value = r0(base.k*m); p.value = r1(base.p*m); c.value = r1(base.c*m); f.value = r1(base.f*m); };
+  const mine = myFoods.find(x => x.key === norm(it.name));
+  const upd = el("input",{type:"checkbox", id:"edMine"});
+  box.append(el("div",{class:"top"}, el("h2",{tabindex:"-1", text:"Editar alimento"}), el("button",{class:"xbtn", type:"button", "aria-label":"Cerrar", text:"×", onclick: closeSheet})));
+  box.append(el("div",{class:"field"}, el("label",{for:"edName", text:"Nombre"}), name));
+  box.append(el("div",{class:"grid2"}, el("div",{class:"field"}, el("label",{for:"edMeal", text:"Comida"}), meal), el("div",{class:"field"}, el("label",{for:"edG", text:"Gramos"}), g)));
+  if (base.g) box.append(el("p",{class:"fine", text:"Si cambias los gramos, las kcal y los macros se recalculan solos. Luego puedes retocarlos."}));
+  box.append(el("div",{class:"grid2", style:"grid-template-columns:repeat(4,1fr)"},
+    el("div",{class:"field"}, el("label",{for:"edK", text:"kcal"}), k), el("div",{class:"field"}, el("label",{for:"edP", text:"Prot."}), p),
+    el("div",{class:"field"}, el("label",{for:"edC", text:"Carb."}), c), el("div",{class:"field"}, el("label",{for:"edF", text:"Grasa"}), f)));
+  if (mine) box.append(el("label",{class:"small remember", for:"edMine"}, upd, " Corregir también en «Mis alimentos» para las próximas veces"));
+  const confirm = el("div",{class:"status", hidden:""}, "¿Quitar este alimento del día?",
+    el("div",{class:"row-actions", style:"margin-top:10px"}, el("button",{class:"btn small", type:"button", text:"Sí, quitar", onclick:() => { items = items.filter(x => x.id !== it.id); saveDay(); closeSheet(); toast("Alimento quitado"); }}), el("button",{class:"btn small ghost", type:"button", text:"No", onclick:() => confirm.hidden = true})));
+  box.append(el("button",{class:"btn", type:"button", text:"Guardar cambios", onclick:() => {
+    const nk = num(k.value); if (nk == null || nk < 0){ toast("Pon las kcal"); return; }
+    const ng = num(g.value);
+    Object.assign(it, {name: name.value.trim() || it.name, meal: meal.value, kcal: r0(nk), p: r1(num(p.value) || 0), c: r1(num(c.value) || 0), f: r1(num(f.value) || 0)});
+    if (ng > 0) it.g = r0(ng); else delete it.g;
+    if (mine && upd.checked){
+      myFoods = myFoods.filter(x => x.key !== mine.key);
+      if (ng > 0) saveMyFood({...mine, name: it.name, k: r1(it.kcal*100/ng), p: r1(it.p*100/ng), c: r1(it.c*100/ng), f: r1(it.f*100/ng), unit: false, por: [["1 ración", r0(ng)], ...(mine.por || []).filter(x => x[0] !== "1 ración")]});
+      else saveMyFood({...mine, name: it.name, unit: true, k: it.kcal, p: it.p, c: it.c, f: it.f, por: []});
+    }
+    saveDay(); closeSheet(); toast("Cambios guardados");
+  }}));
+  box.append(el("div",{class:"row-actions"}, el("button",{class:"btn ghost", type:"button", text:"Cancelar", onclick: closeSheet}), el("button",{class:"btn ghost", type:"button", text:"Quitar del día", onclick:() => confirm.hidden = false})));
+  box.append(confirm);
+  openSheet();
+}
 // Editar horas de un entreno ya guardado
 function editWorkoutTimes(w){
   const box = $("sumBody"); box.replaceChildren();
