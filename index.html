@@ -373,6 +373,18 @@ body.sheet-on{overflow:hidden}
 .btn.ghost{border:1.5px solid var(--line);background:var(--surface)}
 .seg{border:1.5px solid var(--line);background:var(--surface-2)}
 nav.tabs{border-top:2px solid var(--ink)}
+.mealblk{border:1.5px solid color-mix(in srgb,var(--mc) 55%,var(--line));border-radius:8px;overflow:hidden;gap:0}
+.mealblk-h{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-bottom:none;background:color-mix(in srgb,var(--mc) 22%,var(--surface))}
+.mealblk-h h3{font-family:var(--display);font-stretch:80%;font-weight:900;text-transform:uppercase;letter-spacing:.02em;font-size:1.05rem;display:flex;align-items:center;gap:8px}
+.mealblk-h h3::before{content:"";width:12px;height:12px;border-radius:3px;background:var(--mc);flex-shrink:0}
+.mealhours{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;flex:1}
+.mealkcal{font-weight:700;font-size:.9rem;white-space:nowrap}
+.mealadd{width:32px;height:32px;border-radius:8px;border:1.5px solid var(--mc);background:var(--surface);color:var(--ink);font:inherit;font-size:1.2rem;font-weight:700;line-height:1;cursor:pointer}
+.mealblk .item{padding:8px 12px;border-top:1px solid var(--line)}
+.mealnone{padding:8px 12px}
+.empty-meal{border-style:dashed}
+#meals{gap:10px!important}
+.warnbox{padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--warn) 14%,var(--surface))}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -398,6 +410,10 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
 
   <!-- HOY -->
   <section id="view-hoy" data-view="hoy" style="display:flex;flex-direction:column;gap:16px">
+    <div class="banner warn" id="backupBanner" hidden>
+      <span id="backupBannerTxt"></span>
+      <button class="btn small" type="button" id="backupNow">Descargar copia ahora</button>
+    </div>
     <div class="banner" id="exampleBanner" hidden>
       <span>Los objetivos que ves son de un <b>perfil de ejemplo</b>. Pon tus datos para calcular los tuyos.</span>
       <button class="btn small" data-go="plan">Poner mis datos</button>
@@ -690,6 +706,8 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
     <div class="card">
       <h2>Copia de seguridad</h2>
       <p class="small muted">Descarga un archivo con tu perfil y todas tus comidas. Guárdalo en tu Drive y podrás recuperarlo cuando quieras.</p>
+      <p class="small warnbox" id="backupWarn" hidden><b>Importante:</b> en el iPhone, tus datos viven dentro del icono de la pantalla de inicio. Si borras el icono o el iPhone limpia los datos de la web, se pierden. Descarga una copia cada semana.</p>
+      <p class="small" id="backupLast"></p>
       <div class="row-actions">
         <button class="btn ghost" id="backupBtn" type="button">↧ Descargar copia</button>
         <label class="btn ghost" for="restoreInput">↥ Restaurar copia</label>
@@ -909,17 +927,16 @@ function renderHoy(){
     $("b"+k).style.width = Math.min(100, g ? v/g*100 : 0) + "%";
   });
   const box = $("meals"); box.replaceChildren();
-  if (!items.length){
-    box.append(el("div",{class:"empty"},
-      el("b",{text: curDay === todayIso() ? "Aún no has apuntado nada hoy" : "Sin comidas este día"}),
-      el("span",{class:"small muted",text:"Pulsa «+ Añadir comida» para hacer una foto al plato, escanear un envase o buscar el alimento."})));
-    return;
-  }
+  // Las cuatro comidas siempre visibles, cada una con su color, para no confundirlas.
   for (const [mk, ml] of MEALS){
     const list = items.filter(i => (i.meal||"comida") === mk);
-    if (!list.length) continue;
-    const mt = totals(list);
-    const sec = el("div",{class:"meal"}, el("div",{class:"meal-head"}, el("h3",{text:ml}), el("span",{class:"small muted num",text:fmt(mt.k)+" kcal"})));
+    const mt = totals(list), [col, hours] = MEAL_LOOK[mk];
+    const sec = el("section",{class:"meal mealblk" + (list.length ? "" : " empty-meal"), style:`--mc:${col}`},
+      el("div",{class:"meal-head mealblk-h"},
+        el("h3",{text:ml.split(" /")[0]}), el("span",{class:"mealhours",text:hours}),
+        el("span",{class:"num mealkcal",text: list.length ? fmt(mt.k)+" kcal" : ""}),
+        el("button",{class:"mealadd",type:"button","aria-label":`Añadir a ${ml.toLowerCase()}`,text:"+",onclick:()=>{ go("foto"); setAddMeal(mk); }})));
+    if (!list.length) sec.append(el("p",{class:"small muted mealnone",text:"Nada apuntado"}));
     for (const it of list){
       sec.append(el("div",{class:"item"},
         el("div",{class:"name"}, el("div",{text:it.name}), el("div",{class:"meta num",text:`${it.g ? fmt(it.g)+" g · " : ""}P ${fmt(it.p)} · C ${fmt(it.c)} · G ${fmt(it.f)}`})),
@@ -929,6 +946,7 @@ function renderHoy(){
     box.append(sec);
   }
 }
+const MEAL_LOOK = {desayuno:["var(--carb)","mañana"], comida:["var(--prot)","mediodía"], merienda:["var(--fat)","tarde"], cena:["var(--accent)","noche"]};
 async function renderWeek(){
   const wk = await store.week(todayIso());
   const max = Math.max(plan.kcal * 1.25, ...wk.map(([,l]) => totals(l).k));
@@ -2378,14 +2396,14 @@ function renderTrain(){
     clk.append(el("button",{class:"btn", type:"button", text:"▶ Empezar entreno", onclick: startWorkout}),
       el("span",{class:"small muted", text:"Cronometra la sesión y, al marcar cada serie con ✓, cuenta el descanso y pita al acabar. Mantén la app abierta."}));
   } else {
-    clk.append(el("span",{class:"small", text:`En marcha desde las ${toHM(draft.startedAt)}. Arriba tienes el tiempo y los botones de pausar y terminar. Descansos: ${mmss(REST_MAIN)} en los principales y ${mmss(REST_OTHER)} en el resto.`}));
+    clk.append(el("span",{class:"small", text:`En marcha desde las ${toHM(draft.startedAt)}. Arriba tienes el tiempo y los botones de pausar y terminar. Descanso entre series: ${mmss(REST_MAIN)} min (ajústalo con −15 / +15).`}));
   }
   sc.append(clk);
   draft.ex.forEach((e, ei) => {
     const x = EX[e.id], a = advice(e.id, e.lo, e.hi), last = lastFor(e.id), main = ei < 2;
     const box = el("div",{class:"ex"});
     box.append(el("div",{class:"ex-head"}, el("h3",{text:x.n}), el("span",{class:"chip", text:x.eq})));
-    box.append(el("div",{class:"small num", text:`${e.sets.length} × ${e.lo}–${e.hi} reps · descanso ${main ? "2–3 min" : "60–90 s"}`}));
+    box.append(el("div",{class:"small num", text:`${e.sets.length} × ${e.lo}–${e.hi} reps · descanso ${mmss(main ? REST_MAIN : REST_OTHER)} min`}));
     const dm = demo(e.id); if (dm) box.append(dm);
     box.append(el("div",{class:"fine", text:x.how}));
     if (last) box.append(el("div",{class:"fine num", text:`Última vez (${dateName(last.date)}): ${fmtKg(+last.sets[0].kg||0, x.kind)} × ${last.sets.map(s => s.reps).join(", ")}`}));
@@ -2433,7 +2451,7 @@ function renderTrain(){
   renderGear();
 }
 /* ---------- cronómetro del entreno y descansos con alarma ---------- */
-const REST_MAIN = 150, REST_OTHER = 75;
+const REST_MAIN = 120, REST_OTHER = 120;
 let rest = null, clockTimer = null, wakeLock = null, audioCtx = null;
 const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const hhmmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600); return h ? `${h}:${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` : mmss(s); };
@@ -2865,11 +2883,11 @@ $("backupBtn").onclick = async () => {
   try{
     if (!downloads && STANDALONE){
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json], {type:"application/json"})); a.download = filename;
-      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Copia descargada"); return;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); markBackup(); toast("Copia descargada. Guárdala en tu Drive o en Archivos"); return;
     }
     if (!downloads) throw {code:"unavailable"};
     await downloads.save({filename, data: new Blob([json], {type:"application/json"})});
-    toast("Copia descargada");
+    markBackup(); toast("Copia descargada");
   }catch(e){
     if (e?.code === "cancelled" || e?.code === "declined") return;
     toast(e?.code === "host_unavailable" ? "Esta app de Claude no puede guardar archivos. Ábrela en el navegador." : "No se pudo descargar la copia");
@@ -2945,6 +2963,19 @@ function openOpt(name, toggle){
 }
 document.querySelectorAll(".opt-h").forEach(h => h.onclick = () => openOpt(h.closest(".opt").dataset.opt, true));
 
+/* ---------- recordatorio de copia de seguridad (solo versión independiente) ---------- */
+function markBackup(){ try{ localStorage.setItem("pym.lastBackup", new Date().toISOString()); }catch(e){} renderBackupInfo(); }
+function renderBackupInfo(){
+  const last = lsGet("pym.lastBackup"), days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null;
+  $("backupWarn").hidden = !STANDALONE;
+  $("backupLast").textContent = last ? `Última copia: ${new Date(last).toLocaleDateString("es-ES", {day:"numeric", month:"long"})}${days ? ` (hace ${days} ${days === 1 ? "día" : "días"})` : " (hoy)"}.` : "Aún no has descargado ninguna copia desde este móvil.";
+  const hasData = !isExample || workouts.length || items.length;
+  const show = STANDALONE && hasData && (days === null || days >= 7);
+  $("backupBanner").hidden = !show;
+  if (show) $("backupBannerTxt").textContent = days === null ? "Aún no has guardado ninguna copia de tus datos. Si borras el icono de la app, se pierden." : `Hace ${days} días que no guardas una copia de tus datos. Descárgala y guárdala en tu Drive.`;
+}
+$("backupNow").onclick = () => $("backupBtn").click();
+
 /* ---------- avisar de errores inesperados en vez de quedarse parado ---------- */
 window.addEventListener("error", e => toast("Algo ha fallado: " + String(e.message || "error").slice(0, 80)));
 window.addEventListener("unhandledrejection", e => { const r = e.reason; if (r?.code === "cancelled") return; toast("Algo ha fallado: " + String(r?.message || r?.code || r).slice(0, 80)); });
@@ -2965,7 +2996,7 @@ renderPlan(); renderTrain(); renderHoy(); renderApiCard();
   workouts = await store.getWorkouts();
   const pf = await store.getPrefs(); if (pf?.text) prefs = String(pf.text);
   const mf = await store.getMyFoods(); if (Array.isArray(mf?.list)) myFoods = mf.list.filter(f => f?.name).map(f => ({...f, mine: true, por: Array.isArray(f.por) ? f.por : [], key: norm(f.name)}));
-  renderPlan(); renderTrain(); await loadDay(); renderWeek();
+  renderPlan(); renderTrain(); await loadDay(); renderWeek(); renderBackupInfo();
 })();
 (async () => {
   try{
