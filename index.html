@@ -410,10 +410,6 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
 
   <!-- HOY -->
   <section id="view-hoy" data-view="hoy" style="display:flex;flex-direction:column;gap:16px">
-    <div class="banner warn" id="backupBanner" hidden>
-      <span id="backupBannerTxt"></span>
-      <button class="btn small" type="button" id="backupNow">Descargar copia ahora</button>
-    </div>
     <div class="banner" id="exampleBanner" hidden>
       <span>Los objetivos que ves son de un <b>perfil de ejemplo</b>. Pon tus datos para calcular los tuyos.</span>
       <button class="btn small" data-go="plan">Poner mis datos</button>
@@ -2969,12 +2965,7 @@ function renderBackupInfo(){
   const last = lsGet("pym.lastBackup"), days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null;
   $("backupWarn").hidden = !STANDALONE;
   $("backupLast").textContent = last ? `Última copia: ${new Date(last).toLocaleDateString("es-ES", {day:"numeric", month:"long"})}${days ? ` (hace ${days} ${days === 1 ? "día" : "días"})` : " (hoy)"}.` : "Aún no has descargado ninguna copia desde este móvil.";
-  const hasData = !isExample || workouts.length || items.length;
-  const show = STANDALONE && hasData && (days === null || days >= 7);
-  $("backupBanner").hidden = !show;
-  if (show) $("backupBannerTxt").textContent = days === null ? "Aún no has guardado ninguna copia de tus datos. Si borras el icono de la app, se pierden." : `Hace ${days} días que no guardas una copia de tus datos. Descárgala y guárdala en tu Drive.`;
 }
-$("backupNow").onclick = () => $("backupBtn").click();
 
 /* ---------- avisar de errores inesperados en vez de quedarse parado ---------- */
 window.addEventListener("error", e => toast("Algo ha fallado: " + String(e.message || "error").slice(0, 80)));
