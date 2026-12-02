@@ -388,6 +388,23 @@ nav.tabs{border-top:2px solid var(--ink)}
 .itembtn{border:none;background:none;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer;min-width:0}
 .itembtn .meta{color:var(--muted)}
 .errline{padding:6px 0;border-bottom:1px dashed var(--line);overflow-wrap:anywhere}
+.weekscore{display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:3px solid var(--ink)}
+.scorehead{display:flex;gap:14px;align-items:center}
+.scorebig{display:flex;align-items:baseline;gap:2px;padding:10px 14px;border-radius:10px;border:2.5px solid currentColor;flex-shrink:0}
+.scorebig b{font-family:var(--display);font-stretch:72%;font-weight:900;font-size:2.8rem;line-height:.9}
+.scorebig span{font-weight:700;font-size:.9rem;opacity:.8}
+.scoreinfo{display:flex;flex-direction:column;gap:2px;min-width:0}
+.gradeword{font-family:var(--display);font-stretch:80%;font-weight:900;font-size:1.4rem;text-transform:uppercase;letter-spacing:.01em}
+.g-a{color:var(--good)} .g-b{color:var(--accent)} .g-c{color:var(--fat)} .g-d{color:var(--warn)} .g-e{color:var(--bad)}
+.scoreparts{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.spart .row{display:flex;justify-content:space-between;font-size:.85rem}
+.spart .bar i{display:block;height:100%;border-radius:99px}
+.spart .bar i.ok{background:var(--good)} .spart .bar i.mid{background:var(--carb)} .spart .bar i.low{background:var(--prot)}
+.scorelist{margin:0}
+.scorelist li::marker{content:"● "}
+.good-li::marker{color:var(--good)} .bad-li::marker{color:var(--prot)}
+.scoretip{padding:10px 12px;border-radius:8px;background:var(--accent-soft);font-weight:600}
+.scoreai{display:flex;flex-direction:column;gap:8px}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -442,6 +459,7 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
       <div class="top"><h2>Últimos 7 días</h2><button class="btn small ghost" id="toCal" type="button">Ver calendario</button></div>
       <span class="small muted">La línea discontinua es tu objetivo.</span>
       <div class="weekwrap"><div class="goalline" id="goalLine"></div><div class="week" id="week"></div></div>
+      <div id="weekScore" class="weekscore"></div>
     </div>
   </section>
 
@@ -967,7 +985,116 @@ async function renderWeek(){
   // la línea de objetivo usa la misma escala que las barras (72 px = máximo), sobre la etiqueta del día
   const lbl = box.querySelector(".col .d:last-child");
   $("goalLine").style.bottom = ((lbl ? lbl.offsetHeight + 4 : 18) + plan.kcal/max*72) + "px";
+  renderWeekScore();
 }
+/* ---------- nota de la semana (valoración tipo nutricionista, con datos) ---------- */
+const SCORE_SCHEMA = {type:"object", additionalProperties:false, required:["resumen","bien","mejorar","consejo"], properties:{
+  resumen:{type:"string"}, bien:{type:"array", items:{type:"string"}}, mejorar:{type:"array", items:{type:"string"}}, consejo:{type:"string"}}};
+function weekStats(endIso, eaten){
+  // Los 7 días completos que terminan en endIso (incluido).
+  const days = Array.from({length:7}, (_, i) => shift(endIso, i - 6));
+  const g = plan.goal, out = {days: [], logged: 0, kcalPts: 0, protPts: 0, protHit: 0, under: 0, over: 0, ok: 0, sumK: 0, sumP: 0, planned: 0, done: 0};
+  for (const d of days){
+    const tg = dayTarget(d), t = totals(eaten[d] || []);
+    const isPlanned = train.week.includes(dowOf(d)), did = workouts.some(w => w.date === d);
+    if (isPlanned) out.planned++; if (did) out.done++;
+    if (t.k < 500){ out.days.push({d, logged:false}); continue; }
+    out.logged++; out.sumK += t.k; out.sumP += t.p;
+    let dev = (t.k - tg.kcal) / tg.kcal;
+    // Según tu objetivo, desviarse hacia un lado es menos grave que hacia el otro.
+    const adj = Math.abs(dev) * ((g === "cut" && dev < 0) || (g === "bulk" && dev > 0 && dev < .12) ? .6 : 1);
+    const kp = adj <= .07 ? 1 : adj <= .15 ? .75 : adj <= .25 ? .4 : .1;
+    out.kcalPts += kp;
+    if (dev < -.1) out.under++; else if (dev > .1) out.over++; else out.ok++;
+    const pr = tg.prot ? t.p / tg.prot : 0;
+    out.protPts += Math.max(0, Math.min(1, (pr - .5) / .4));
+    if (pr >= .9) out.protHit++;
+    out.days.push({d, logged:true, dev, pr});
+  }
+  const n = out.logged;
+  out.sKcal = n ? out.kcalPts / n : 0;
+  out.sProt = n ? out.protPts / n : 0;
+  out.sTrain = out.planned ? Math.min(1, out.done / out.planned) : (out.done ? 1 : .5);
+  out.sLog = n / 7;
+  out.score = Math.round((out.sKcal * .35 + out.sProt * .30 + out.sTrain * .20 + out.sLog * .15) * 100) / 10;
+  out.avgK = n ? out.sumK / n : 0; out.avgP = n ? out.sumP / n : 0;
+  return out;
+}
+const gradeOf = sc => sc >= 9 ? ["Sobresaliente","g-a"] : sc >= 7 ? ["Notable","g-b"] : sc >= 6 ? ["Bien","g-c"] : sc >= 5 ? ["Suficiente","g-d"] : ["Insuficiente","g-e"];
+function scoreComments(s){
+  const g = plan.goal, good = [], bad = [];
+  const n = s.logged;
+  if (s.protHit >= Math.max(1, n - 1)) good.push(`Llegas a la proteína casi todos los días (${s.protHit} de ${n}): es lo que más pesa para ganar o mantener músculo.`);
+  else if (n) bad.push(`Solo llegaste a la proteína ${s.protHit} de ${n} días (media ${fmt(s.avgP)} g de ${plan.prot} g). Añade una fuente en cada comida: huevos, yogur griego, pollo, atún o un batido.`);
+  if (s.ok >= Math.ceil(n * .6) && n) good.push(`Calorías en objetivo ${s.ok} de ${n} días.`);
+  if (g === "bulk" && s.under >= 2) bad.push(`Te quedaste corto de calorías ${s.under} días. En volumen eso frena la ganancia de músculo: suma un tentempié de unas 300 kcal (pan con aceite, frutos secos, plátano con yogur).`);
+  else if (g === "cut" && s.over >= 2) bad.push(`Te pasaste de calorías ${s.over} días. Para perder grasa, revisa aceites, salsas y picoteo; son las calorías que más se escapan.`);
+  else if (s.over >= 3) bad.push(`Te pasaste de calorías ${s.over} días: revisa raciones y aceite.`);
+  else if (s.under >= 3) bad.push(`Te quedaste corto de calorías ${s.under} días: con tan poca energía cuesta rendir y recuperarse.`);
+  if (s.planned){ if (s.done >= s.planned) good.push(`Has hecho todos los entrenos previstos (${s.done} de ${s.planned}).`); else bad.push(`Entrenaste ${s.done} de ${s.planned} días previstos. Sin el estímulo del entreno, la comida no se convierte en músculo.`); }
+  if (n < 5) bad.push(`Solo apuntaste ${n} de 7 días. Con pocos datos la nota es menos fiable: intenta apuntar cada día, aunque sea aproximado.`);
+  else if (n === 7) good.push("Has apuntado los 7 días. ¡Esa constancia es la base de todo!");
+  let tip;
+  if (s.sProt < .7) tip = `Prioridad esta semana: la proteína. Apunta a ${Math.round(plan.prot / 4)} g en cada una de 4 comidas.`;
+  else if (g === "bulk" && s.under >= 2) tip = "Prioridad: comer lo suficiente. Planifica la semana en «Menú → Semana» para no quedarte corto.";
+  else if (g === "cut" && s.over >= 2) tip = "Prioridad: controlar los días que te pasas. Deja planificada la cena para no improvisar.";
+  else if (s.planned && s.done < s.planned) tip = "Prioridad: cumplir los días de entreno. Deja la bolsa preparada la noche antes.";
+  else tip = "Vas muy bien: mantén lo que estás haciendo y sube pesos cuando la app te lo sugiera.";
+  return {good: good.slice(0, 3), bad: bad.slice(0, 3), tip};
+}
+async function renderWeekScore(){
+  const box = $("weekScore"); if (!box) return;
+  eatenCache ||= await store.allDays();
+  const end = shift(todayIso(), -1), s = weekStats(end, eatenCache), prev = weekStats(shift(end, -7), eatenCache);
+  box.replaceChildren();
+  if (s.logged < 3){
+    box.append(el("p",{class:"small muted", text:`Nota de la semana: necesito al menos 3 días completos apuntados en los últimos 7 (llevas ${s.logged}). Hoy no cuenta hasta que termine.`}));
+    return;
+  }
+  const [gname, gcls] = gradeOf(s.score), diff = prev.logged >= 3 ? Math.round((s.score - prev.score) * 10) / 10 : null;
+  box.append(el("div",{class:"scorehead"},
+    el("div",{class:"scorebig " + gcls}, el("b",{class:"num", text: s.score.toLocaleString("es-ES", {minimumFractionDigits:1, maximumFractionDigits:1})}), el("span",{text:"/10"})),
+    el("div",{class:"scoreinfo"}, el("span",{class:"label", text:"Nota de los últimos 7 días"}), el("b",{class:"gradeword " + gcls, text:gname}),
+      el("span",{class:"small muted", text: diff === null ? "Sin datos suficientes de la semana anterior." : diff > 0 ? `▲ ${String(diff).replace(".", ",")} más que la semana anterior` : diff < 0 ? `▼ ${String(-diff).replace(".", ",")} menos que la semana anterior` : "Igual que la semana anterior"}))));
+  const parts = el("div",{class:"scoreparts"});
+  [["Calorías", s.sKcal, "35 %"], ["Proteína", s.sProt, "30 %"], ["Entreno", s.sTrain, "20 %"], ["Constancia", s.sLog, "15 %"]].forEach(([n, v, w]) => {
+    const i = el("i"); i.style.width = Math.round(v * 100) + "%"; i.className = v >= .85 ? "ok" : v >= .6 ? "mid" : "low";
+    parts.append(el("div",{class:"spart"}, el("div",{class:"row"}, el("span",{text:n}), el("b",{class:"num", text: Math.round(v * 10) + "/10"})), el("div",{class:"bar"}, i), el("span",{class:"fine", text:"peso " + w})));
+  });
+  box.append(parts);
+  const c = scoreComments(s);
+  if (c.good.length){ const ul = el("ul",{class:"tips scorelist"}); c.good.forEach(t => ul.append(el("li",{class:"small good-li", text:t}))); box.append(el("span",{class:"label", text:"Lo que haces bien"}), ul); }
+  if (c.bad.length){ const ul = el("ul",{class:"tips scorelist"}); c.bad.forEach(t => ul.append(el("li",{class:"small bad-li", text:t}))); box.append(el("span",{class:"label", text:"Qué mejorar"}), ul); }
+  box.append(el("p",{class:"small scoretip", text:c.tip}));
+  // Valoración opcional con IA (usa los mismos datos)
+  const aiBox = el("div",{class:"scoreai"});
+  const key = "pym.scoreai." + end;
+  const showAi = d => { aiBox.replaceChildren(el("span",{class:"label", text:"Valoración de la IA"}), el("p",{class:"small", text:d.resumen}),
+    ...(d.bien?.length ? [el("ul",{class:"tips scorelist"}, ...d.bien.slice(0, 3).map(t => el("li",{class:"small good-li", text:String(t)})))] : []),
+    ...(d.mejorar?.length ? [el("ul",{class:"tips scorelist"}, ...d.mejorar.slice(0, 3).map(t => el("li",{class:"small bad-li", text:String(t)})))] : []),
+    el("p",{class:"small scoretip", text:String(d.consejo || "")})); };
+  let cached = null; try{ cached = JSON.parse(localStorage.getItem(key) || "null"); }catch(e){}
+  if (cached) showAi(cached);
+  else {
+    const btn = el("button",{class:"btn ghost", type:"button", text:"Pedir valoración a la IA", onclick: async () => {
+      if (!aiReady()){ toast(STANDALONE ? "Guarda tu clave de IA en «Mi plan»" : "La IA no está disponible ahora mismo"); return; }
+      btn.disabled = true; btn.replaceChildren(el("span",{class:"spinner"}), " Analizando tu semana…");
+      const daysTxt = s.days.map(x => x.logged ? `${x.d}: ${x.dev >= 0 ? "+" : ""}${Math.round(x.dev * 100)} % kcal, proteína ${Math.round(x.pr * 100)} %` : `${x.d}: sin apuntar`).join("\n");
+      const prompt = `Eres un dietista-nutricionista deportivo. Valora la última semana de tu cliente con tono cercano, directo y motivador, en español (tutea).
+Objetivo: ${GOALS[plan.goal][0]}. Objetivo diario medio: ${fmt(plan.kcal)} kcal y ${plan.prot} g de proteína.
+Nota calculada: ${String(s.score).replace(".", ",")}/10 (${gname}). Semana anterior: ${prev.logged >= 3 ? String(prev.score).replace(".", ",") + "/10" : "sin datos"}.
+Días apuntados: ${s.logged}/7. Media: ${fmt(s.avgK)} kcal y ${fmt(s.avgP)} g de proteína. Días en objetivo de kcal: ${s.ok}, por debajo: ${s.under}, por encima: ${s.over}. Días con proteína ≥90 %: ${s.protHit}. Entrenos: ${s.done} de ${s.planned} previstos.
+Detalle por día (desviación de kcal frente al objetivo y % de proteína):
+${daysTxt}
+Responde SOLO con JSON así: {"resumen":"2 frases valorando si va por buen camino","bien":["hasta 3 puntos"],"mejorar":["hasta 3 puntos concretos"],"consejo":"un consejo práctico para la próxima semana"}`;
+      try{ const d = await askAI(prompt, {schema: SCORE_SCHEMA, fresh: true}); localStorage.setItem(key, JSON.stringify(d)); showAi(d); }
+      catch(e){ btn.disabled = false; btn.textContent = "Pedir valoración a la IA"; toast(errText(e, "No se pudo pedir la valoración")); }
+    }});
+    aiBox.append(btn);
+  }
+  box.append(aiBox);
+}
+
 function saveDay(){ store.setDay(curDay, items); eatenCache = null; renderHoy(); renderWeek(); }
 async function loadDay(){ items = await store.getDay(curDay); renderHoy(); }
 
