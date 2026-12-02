@@ -387,6 +387,7 @@ nav.tabs{border-top:2px solid var(--ink)}
 .warnbox{padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--warn) 14%,var(--surface))}
 .itembtn{border:none;background:none;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer;min-width:0}
 .itembtn .meta{color:var(--muted)}
+.errline{padding:6px 0;border-bottom:1px dashed var(--line);overflow-wrap:anywhere}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -695,6 +696,13 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
       </div>
       <p id="provAnthropic" class="small muted" hidden>Crea la clave en console.anthropic.com → API Keys. Cada foto cuesta unos 2–3 céntimos y se cobra en esa cuenta; pon un límite de gasto mensual.</p>
       <div class="field"><label for="apiKeyInput" id="apiKeyLbl">Clave de Gemini</label><input id="apiKeyInput" type="password" autocomplete="off" placeholder="AIza… o AQ.…"><span class="hint" id="apiKeyState">Se guarda solo en este móvil.</span></div>
+      <div class="field" id="gPrefBox"><label for="gPref">Preferencia</label>
+        <select id="gPref">
+          <option value="reliable">Más fiable y rápido (Flash-Lite primero)</option>
+          <option value="precise">Más preciso (Flash primero, falla más a menudo)</option>
+        </select>
+        <span class="hint">Si uno falla, la app prueba sola con el otro.</span></div>
+      <details id="gErrBox"><summary>Últimos fallos de la IA</summary><div id="gErrList" class="small" style="margin-top:8px"></div></details>
       <details id="gModelBox"><summary>Avanzado</summary>
         <div class="field" style="margin-top:8px"><label for="gModel">Modelo de Gemini</label><input id="gModel" type="text" autocomplete="off" placeholder="gemini-flash-latest"><span class="hint">Déjalo vacío para usar el modelo rápido más reciente. Cámbialo solo si Google retira ese nombre.</span></div>
       </details>
@@ -1004,7 +1012,7 @@ const ERR = {
   rate_limited:"Has hecho muchas consultas seguidas o llegaste a tu límite de uso. Prueba en unos minutos.",
   image_rejected:"No se pudo leer esa imagen. Prueba con otra foto (JPG o PNG).",
   images_unavailable:"Desde aquí no se pueden enviar fotos. Describe la comida en el cuadro de texto.",
-  invalid_json:"La respuesta llegó incompleta. Inténtalo de nuevo.",
+  invalid_json:"La respuesta llegó incompleta (ya lo he reintentado). Inténtalo de nuevo.",
   upstream_error:"El servicio de Claude ha fallado o ha tardado demasiado. Inténtalo de nuevo en un momento.",
   empty_completion:"Claude no devolvió nada. Inténtalo de nuevo.",
   prompt_too_large:"La petición era demasiado larga. Prueba con menos platos.",
@@ -1099,43 +1107,62 @@ function looseJson(text){
   throw {code:"invalid_json"};
 }
 // Modelos de Gemini a probar, en orden: el elegido (o el rápido más reciente) y, si está saturado, el «lite».
+// Orden de modelos según la preferencia: «fiable» empieza por Flash-Lite (más cupo gratis y menos saturado).
 function geminiModels(){
-  const first = (lsGet("pym.gmodel") || "gemini-flash-latest").trim().replace(/^models\//, "");
-  return [...new Set([first, "gemini-flash-latest", "gemini-flash-lite-latest"])];
+  const custom = lsGet("pym.gmodel").trim().replace(/^models\//, "");
+  const order = lsGet("pym.gpref") === "precise" ? ["gemini-flash-latest", "gemini-flash-lite-latest"] : ["gemini-flash-lite-latest", "gemini-flash-latest"];
+  return [...new Set([...(custom ? [custom] : []), ...order])];
 }
 const sleep = (ms, signal) => new Promise((ok, ko) => { const t = setTimeout(ok, ms); signal?.addEventListener?.("abort", () => { clearTimeout(t); ko({code:"cancelled"}); }, {once:true}); });
+// Registro de los últimos fallos de la IA (solo en este móvil) para poder diagnosticarlos.
+function logAiError(e){
+  try{ const l = JSON.parse(localStorage.getItem("pym.aierr") || "[]"); l.unshift({t: new Date().toISOString(), code: e?.code || "?", msg: String(e?.message || "").slice(0, 200)}); localStorage.setItem("pym.aierr", JSON.stringify(l.slice(0, 8))); }catch(_){}
+}
+async function geminiOnce(model, body0, signal, timeoutMs){
+  // Cada intento tiene un tiempo máximo: si Google se queda colgado, pasamos al siguiente.
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeoutMs);
+  const onAbort = () => ctl.abort(); signal?.addEventListener?.("abort", onAbort, {once:true});
+  try{
+    return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {method:"POST",
+      headers:{"content-type":"application/json", "x-goog-api-key": apiKey()}, body: body0, signal: ctl.signal});
+  }catch(e){
+    if (signal?.aborted) throw {code:"cancelled"};
+    if (e?.name === "AbortError") return {timeout: true};
+    throw {code:"network"};
+  }finally{ clearTimeout(t); signal?.removeEventListener?.("abort", onAbort); }
+}
 async function geminiJson(prompt, file, signal){
   const parts = [];
   if (file) parts.push({inline_data:{mime_type:"image/jpeg", data: await toJpegB64(file)}});
   parts.push({text: prompt + "\nResponde únicamente con el JSON, sin ningún texto antes ni después."});
-  const body0 = JSON.stringify({contents:[{role:"user", parts}], generationConfig:{responseMimeType:"application/json", temperature:0.4, maxOutputTokens:8192}});
+  const body0 = JSON.stringify({contents:[{role:"user", parts}], generationConfig:{responseMimeType:"application/json", temperature:0.3, maxOutputTokens:16384}});
+  const timeoutMs = file ? 60000 : 90000;
   let lastErr = null;
-  for (const model of geminiModels()){
-    // Hasta 3 intentos por modelo si Google dice que está saturado (5xx); con límite (429) o modelo inexistente (404) pasa al siguiente.
-    for (let attempt = 0; attempt < 3; attempt++){
-      let res;
-      try{
-        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {method:"POST",
-          headers:{"content-type":"application/json", "x-goog-api-key": apiKey()}, body: body0, signal});
-      }catch(e){ throw {code: e?.name === "AbortError" ? "cancelled" : "network"}; }
-      const body = await res.json().catch(() => ({}));
-      if (res.ok){
-        if (body?.promptFeedback?.blockReason) throw {code:"refused"};
-        const cand = body?.candidates?.[0];
-        if (!cand || cand.finishReason === "SAFETY") throw {code:"refused"};
-        const text = (cand.content?.parts || []).map(x => x.text || "").join("");
-        if (!text.trim()){ lastErr = {code:"empty_completion", message:`${model}: respuesta vacía`}; break; }
-        return looseJson(text);
+  try{
+    for (const model of geminiModels()){
+      for (let attempt = 0; attempt < 3; attempt++){
+        const res = await geminiOnce(model, body0, signal, timeoutMs);
+        if (res.timeout){ lastErr = {code:"overloaded", message:`${model}: no respondió en ${timeoutMs / 1000} s`}; break; }
+        const body = await res.json().catch(() => ({}));
+        if (res.ok){
+          if (body?.promptFeedback?.blockReason) throw {code:"refused", message: body.promptFeedback.blockReason};
+          const cand = body?.candidates?.[0];
+          if (!cand || cand.finishReason === "SAFETY") throw {code:"refused", message:`${model}: bloqueado por seguridad`};
+          const text = (cand.content?.parts || []).filter(x => !x.thought).map(x => x.text || "").join("");
+          if (!text.trim()){ lastErr = {code:"empty_completion", message:`${model}: respuesta vacía (${cand.finishReason || "?"})`}; break; }
+          try{ return looseJson(text); }
+          catch(_){ lastErr = {code:"invalid_json", message:`${model}: respuesta incompleta (${cand.finishReason || "?"})`}; if (attempt < 1) continue; break; }
+        }
+        const msg = body?.error?.message || `HTTP ${res.status}`, st = body?.error?.status || "";
+        if (/api key|API_KEY/i.test(msg) || res.status === 401 || res.status === 403) throw {code:"api_key", message: msg};
+        if (res.status === 429 || st === "RESOURCE_EXHAUSTED"){ lastErr = {code:"gemini_quota", message:`${model}: ${msg}`}; if (attempt < 1 && !/per day|PerDay/i.test(msg)){ await sleep(4000, signal); continue; } break; }
+        if (res.status === 404){ lastErr = {code:"gemini_model", message:`${model}: ${msg}`}; break; }
+        if (res.status >= 500){ lastErr = {code:"overloaded", message:`${model}: ${msg}`}; if (attempt < 2) await sleep(1500 * (attempt + 1), signal); continue; }
+        lastErr = {code:"api_error", message:`${model}: ${msg}`}; break;
       }
-      const msg = body?.error?.message || `HTTP ${res.status}`, st = body?.error?.status || "";
-      if (/api key|API_KEY/i.test(msg) || res.status === 401 || res.status === 403) throw {code:"api_key", message: msg};
-      if (res.status === 429 || st === "RESOURCE_EXHAUSTED"){ lastErr = {code:"gemini_quota", message:`${model}: ${msg}`}; break; }
-      if (res.status === 404){ lastErr = {code:"gemini_model", message:`${model}: ${msg}`}; break; }
-      if (res.status >= 500){ lastErr = {code:"overloaded", message:`${model}: ${msg}`}; if (attempt < 2) await sleep(1500 * (attempt + 1), signal); continue; }
-      throw {code:"api_error", message:`${model}: ${msg}`};
     }
-  }
-  throw lastErr || {code:"overloaded"};
+  }catch(e){ if (e?.code !== "cancelled") logAiError(e); throw e; }
+  const err = lastErr || {code:"overloaded"}; logAiError(err); throw err;
 }
 async function apiJson(prompt, file, schema = FOOD_SCHEMA, signal){
   if (provider() === "gemini") return geminiJson(prompt, file, signal);
@@ -1172,7 +1199,7 @@ Object.assign(ERR, {
 // Texto de error para el usuario, con el detalle técnico del servicio si lo hay.
 function errText(e, fallback){
   const base = ERR[e?.code] || fallback;
-  const det = e?.message && ["overloaded","api_error","gemini_quota","gemini_model","empty_completion","network"].includes(e?.code) ? ` [${String(e.message).slice(0, 140)}]` : "";
+  const det = e?.message && ["overloaded","api_error","gemini_quota","gemini_model","empty_completion","network","invalid_json","refused"].includes(e?.code) ? ` [${String(e.message).slice(0, 140)}]` : "";
   return base + det;
 }
 function renderApiCard(){
@@ -1184,6 +1211,10 @@ function renderApiCard(){
   $("apiKeyInput").placeholder = g ? "AIza… o AQ.…" : "sk-ant-…";
   $("apiKeyState").textContent = apiKey() ? `Clave de ${g ? "Gemini" : "Claude"} guardada en este móvil. Para cambiarla, pega otra y guarda.` : "Se guarda solo en este móvil.";
   $("gModel").value = lsGet("pym.gmodel");
+  $("gPrefBox").hidden = !g; $("gErrBox").hidden = !g;
+  $("gPref").value = lsGet("pym.gpref") === "precise" ? "precise" : "reliable";
+  let errs = []; try{ errs = JSON.parse(localStorage.getItem("pym.aierr") || "[]"); }catch(e){}
+  $("gErrList").replaceChildren(...(errs.length ? errs.map(x => el("div",{class:"errline"}, el("b",{text: new Date(x.t).toLocaleString("es-ES", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}) + " · " + x.code}), el("span",{text: " " + x.msg}))) : [el("span",{class:"muted", text:"Sin fallos registrados."})]));
 }
 document.querySelectorAll("[data-prov]").forEach(b => b.onclick = () => { try{ localStorage.setItem("pym.provider", b.dataset.prov); }catch(e){} renderApiCard(); toast(b.dataset.prov === "gemini" ? "Usando Gemini" : "Usando Claude"); });
 $("apiKeySave").onclick = () => {
@@ -1193,6 +1224,7 @@ $("apiKeySave").onclick = () => {
   $("apiKeyInput").value = ""; renderApiCard(); toast("Clave guardada");
 };
 $("apiKeyDel").onclick = () => { try{ localStorage.removeItem(provider() === "gemini" ? "pym.gkey" : "pym.apikey"); }catch(e){} renderApiCard(); toast("Clave borrada"); };
+$("gPref").addEventListener("change", () => { try{ localStorage.setItem("pym.gpref", $("gPref").value); }catch(e){} toast($("gPref").value === "precise" ? "Primero Flash (más preciso)" : "Primero Flash-Lite (más fiable)"); });
 $("gModel").addEventListener("change", () => { try{ const v = $("gModel").value.trim(); if (v) localStorage.setItem("pym.gmodel", v); else localStorage.removeItem("pym.gmodel"); }catch(e){} toast("Modelo guardado"); });
 
 function scaled(r){ const f = r.g / r.g0; return {k:r.k0*f, p:r.p0*f, c:r.c0*f, f:r.f0*f}; }
@@ -2965,6 +2997,7 @@ function go(v){
   document.querySelectorAll("[data-tab]").forEach(b => b.dataset.tab === v ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   $("datebar").hidden = v !== "hoy";
   if (v !== "foto" && typeof stopScan === "function") stopScan();
+  if (v === "plan") renderApiCard();
   if (v === "foto"){ $("addDay").textContent = "Se apunta en: " + dateName(curDay).toLowerCase(); if (!addMeal) setAddMeal(defaultMeal()); }
   if (v === "menu"){ renderMenu(); if (mView !== "hoy") setMView(mView); }
   if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
