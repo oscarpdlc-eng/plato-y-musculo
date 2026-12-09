@@ -409,6 +409,7 @@ nav.tabs{border-top:2px solid var(--ink)}
 .movebtn{font-size:1.15rem;color:var(--ink)}
 .movebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 12px 10px}
 .movechip{border:1.5px solid var(--mc);background:color-mix(in srgb,var(--mc) 20%,var(--surface));color:var(--ink);font:inherit;font-size:.82rem;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer}
+.soundrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -2561,14 +2562,20 @@ function renderTrain(){
     clk.append(el("button",{class:"btn", type:"button", text:"▶ Empezar entreno", onclick: startWorkout}),
       el("span",{class:"small muted", text:"Cronometra la sesión y, al marcar cada serie con ✓, cuenta el descanso y pita al acabar. Mantén la app abierta."}));
   } else {
-    clk.append(el("span",{class:"small", text:`En marcha desde las ${toHM(draft.startedAt)}. Arriba tienes el tiempo y los botones de pausar y terminar. Descanso entre series: ${mmss(REST_MAIN)} min (ajústalo con −15 / +15).`}));
+    clk.append(el("span",{class:"small", text:`En marcha desde las ${toHM(draft.startedAt)}. Arriba tienes el tiempo y los botones de pausar y terminar. Descanso entre series: ${mmss(REST_MAIN)} (ajústalo con −15 / +15).`}));
   }
+  const loud = el("input",{type:"checkbox", id:"loudMode"}); loud.checked = loudMode();
+  loud.onchange = () => { try{ localStorage.setItem("pym.loud", loud.checked ? "1" : "0"); }catch(e){} applyAudioSession(); toast(loud.checked ? "Sonará aunque el iPhone esté en silencio" : "Respeta el modo silencio"); };
+  clk.append(el("div",{class:"soundrow"},
+    el("button",{class:"btn small ghost", type:"button", text:"🔊 Probar sonido", onclick:() => { beep(3); toast("Si no lo oyes, sube el volumen o activa «Sonar en silencio»"); }}),
+    el("label",{class:"small remember", for:"loudMode"}, loud, " Sonar aunque el iPhone esté en silencio")),
+    el("span",{class:"fine", text:"Con «Sonar en silencio», la música que tengas puesta puede pausarse al pitar. Deja la pantalla encendida: si bloqueas el iPhone, puede que no suene."}));
   sc.append(clk);
   draft.ex.forEach((e, ei) => {
     const x = EX[e.id], a = advice(e.id, e.lo, e.hi), last = lastFor(e.id), main = ei < 2;
     const box = el("div",{class:"ex"});
     box.append(el("div",{class:"ex-head"}, el("h3",{text:x.n}), el("span",{class:"chip", text:x.eq})));
-    box.append(el("div",{class:"small num", text:`${e.sets.length} × ${e.lo}–${e.hi} reps · descanso ${mmss(main ? REST_MAIN : REST_OTHER)} min`}));
+    box.append(el("div",{class:"small num", text:`${e.sets.length} × ${e.lo}–${e.hi} reps · descanso ${mmss(main ? REST_MAIN : REST_OTHER)}`}));
     const dm = demo(e.id); if (dm) box.append(dm);
     box.append(el("div",{class:"fine", text:x.how}));
     if (last) box.append(el("div",{class:"fine num", text:`Última vez (${dateName(last.date)}): ${fmtKg(+last.sets[0].kg||0, x.kind)} × ${last.sets.map(s => s.reps).join(", ")}`}));
@@ -2616,22 +2623,45 @@ function renderTrain(){
   renderGear();
 }
 /* ---------- cronómetro del entreno y descansos con alarma ---------- */
-const REST_MAIN = 120, REST_OTHER = 120;
+const REST_MAIN = 90, REST_OTHER = 90;
 let rest = null, clockTimer = null, wakeLock = null, audioCtx = null;
 const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const hhmmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600); return h ? `${h}:${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` : mmss(s); };
-function ensureAudio(){ try{ audioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === "suspended") audioCtx.resume(); }catch(e){} }
-function beep(times = 3){
+// Sonido del descanso. En iPhone: el audio solo se puede «desbloquear» al tocar algo, y el modo silencio
+// silencia las webs salvo que pidamos sesión de reproducción («Sonar aunque esté en silencio»).
+let schedNodes = [];
+const loudMode = () => lsGet("pym.loud") === "1";
+function applyAudioSession(){ try{ if (navigator.audioSession) navigator.audioSession.type = loudMode() ? "playback" : "auto"; }catch(e){} }
+function ensureAudio(){
   try{
-    ensureAudio(); if (!audioCtx) return;
+    applyAudioSession();
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state !== "running") audioCtx.resume();
+    // Un sonido vacío dentro del toque deja el audio desbloqueado para después.
+    const b = audioCtx.createBuffer(1, 1, 22050), src = audioCtx.createBufferSource(); src.buffer = b; src.connect(audioCtx.destination); src.start(0);
+  }catch(e){}
+}
+function beepAt(startIn, times = 3){
+  const nodes = [];
+  try{
+    if (!audioCtx) return nodes;
     for (let i = 0; i < times; i++){
-      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t0 = audioCtx.currentTime + i * 0.35;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t0 = audioCtx.currentTime + startIn + i * 0.38;
       o.type = "square"; o.frequency.value = i === times - 1 ? 1320 : 880;
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
-      o.connect(g).connect(audioCtx.destination); o.start(t0); o.stop(t0 + 0.27);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.6, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
+      o.connect(g).connect(audioCtx.destination); o.start(t0); o.stop(t0 + 0.32); nodes.push(o);
     }
   }catch(e){}
-  try{ navigator.vibrate?.([300, 120, 300, 120, 500]); }catch(e){}
+  return nodes;
+}
+function beep(times = 3){ ensureAudio(); beepAt(0.02, times); try{ navigator.vibrate?.([300, 120, 300, 120, 500]); }catch(e){} }
+function clearSched(){ schedNodes.forEach(o => { try{ o.stop(); }catch(e){} }); schedNodes = []; }
+// Deja programado el pitido en el reloj de sonido: suena a su hora aunque el iPhone frene los temporizadores de la web.
+function scheduleRestBeep(){
+  clearSched();
+  if (!rest || !audioCtx) return;
+  const left = (rest.end - Date.now()) / 1000;
+  if (left > 0.2){ schedNodes = beepAt(left, 3); rest.sched = audioCtx.state === "running"; }
 }
 async function keepAwake(on){
   try{
@@ -2658,7 +2688,7 @@ function tickClock(){
     $("restTime").textContent = mmss(left); $("restLbl").textContent = `Descanso · ${rest.label}`;
     $("restFill").style.width = Math.min(100, 100 - left / rest.total * 100) + "%";
   } else {
-    if (!rest.rang){ rest.rang = true; beep(3); }
+    if (!rest.rang){ rest.rang = true; if (!rest.sched || audioCtx?.state !== "running") beep(3); else { try{ navigator.vibrate?.([300, 120, 300, 120, 500]); }catch(e){} } }
     bar.classList.add("done"); $("restTime").textContent = "¡Ya!"; $("restLbl").textContent = `Siguiente serie · ${rest.label}`; $("restFill").style.width = "100%";
     if (left < -20) rest = null;
   }
@@ -2669,12 +2699,13 @@ function startRest(sec, label){
   if (draft && !draft.startedAt){ draft.startedAt = Date.now(); draft.pausedMs = 0; saveDraft(); keepAwake(true); const c = $("wkClockBox"); if (c) renderTrain(); renderWkBar(); }
   if (draft?.pausedAt) togglePause();
   rest = {end: Date.now() + sec * 1000, total: sec, label, rang: false};
+  scheduleRestBeep();
   try{ localStorage.setItem("pym.rest", JSON.stringify(rest)); }catch(e){}
   runClock();
 }
-$("restMinus").onclick = () => { if (rest){ rest.end -= 15000; rest.total = Math.max(15, rest.total - 15); tickClock(); } };
-$("restPlus").onclick = () => { if (rest){ rest.end += 15000; rest.total += 15; rest.rang = false; tickClock(); } };
-$("restSkip").onclick = () => { rest = null; try{ localStorage.removeItem("pym.rest"); }catch(e){} tickClock(); };
+$("restMinus").onclick = () => { if (rest){ ensureAudio(); rest.end -= 15000; rest.total = Math.max(15, rest.total - 15); scheduleRestBeep(); tickClock(); } };
+$("restPlus").onclick = () => { if (rest){ ensureAudio(); rest.end += 15000; rest.total += 15; rest.rang = false; scheduleRestBeep(); tickClock(); } };
+$("restSkip").onclick = () => { rest = null; clearSched(); try{ localStorage.removeItem("pym.rest"); }catch(e){} tickClock(); };
 /* ---------- barra fija del entreno, pausa, resumen final y edición de horas ---------- */
 function elapsedSec(d = draft){ if (!d?.startedAt) return 0; const now = d.pausedAt || Date.now(); return Math.max(0, (now - d.startedAt - (d.pausedMs || 0)) / 1000); }
 const toHM = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -2692,7 +2723,7 @@ function renderWkBar(){
 function togglePause(){
   if (!draft?.startedAt) return;
   if (draft.pausedAt){ draft.pausedMs = (draft.pausedMs || 0) + (Date.now() - draft.pausedAt); draft.pausedAt = null; keepAwake(true); toast("Entreno reanudado"); }
-  else { draft.pausedAt = Date.now(); rest = null; try{ localStorage.removeItem("pym.rest"); }catch(e){} keepAwake(false); toast("Entreno en pausa"); }
+  else { draft.pausedAt = Date.now(); rest = null; clearSched(); try{ localStorage.removeItem("pym.rest"); }catch(e){} keepAwake(false); toast("Entreno en pausa"); }
   saveDraft(); renderWkBar(); tickClock();
 }
 $("wkPause").onclick = togglePause;
