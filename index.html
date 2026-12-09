@@ -405,6 +405,10 @@ nav.tabs{border-top:2px solid var(--ink)}
 .good-li::marker{color:var(--good)} .bad-li::marker{color:var(--prot)}
 .scoretip{padding:10px 12px;border-radius:8px;background:var(--accent-soft);font-weight:600}
 .scoreai{display:flex;flex-direction:column;gap:8px}
+.itemrow{grid-template-columns:1fr auto auto auto!important}
+.movebtn{font-size:1.15rem;color:var(--ink)}
+.movebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 12px 10px}
+.movechip{border:1.5px solid var(--mc);background:color-mix(in srgb,var(--mc) 20%,var(--surface));color:var(--ink);font:inherit;font-size:.82rem;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -962,10 +966,14 @@ function renderHoy(){
         el("button",{class:"mealadd",type:"button","aria-label":`Añadir a ${ml.toLowerCase()}`,text:"+",onclick:()=>{ go("foto"); setAddMeal(mk); }})));
     if (!list.length) sec.append(el("p",{class:"small muted mealnone",text:"Nada apuntado"}));
     for (const it of list){
-      sec.append(el("div",{class:"item"},
+      // Mover de comida con un toque: ⇄ muestra las otras tres comidas con sus colores.
+      const mv = el("div",{class:"movebar",hidden:""}, el("span",{class:"small muted",text:"Mover a:"}),
+        ...MEALS.filter(([m]) => m !== mk).map(([m, l]) => el("button",{type:"button",class:"movechip",style:`--mc:${MEAL_LOOK[m][0]}`,text:l.split(" /")[0],onclick:()=>{ it.meal = m; saveDay(); toast(`Movido a ${l.split(" /")[0].toLowerCase()}`); }})));
+      sec.append(el("div",{class:"item itemrow"},
         el("button",{type:"button",class:"name itembtn","aria-label":`Editar ${it.name}`,onclick:()=>openItemEdit(it)}, el("div",{text:it.name}), el("div",{class:"meta num",text:`${it.g ? fmt(it.g)+" g · " : ""}P ${fmt(it.p)} · C ${fmt(it.c)} · G ${fmt(it.f)} · ✎ editar`})),
         el("b",{class:"num",text:fmt(it.kcal)}),
-        el("button",{class:"xbtn","aria-label":"Quitar "+it.name,text:"×",onclick:()=>{ items = items.filter(x => x.id !== it.id); saveDay(); }})));
+        el("button",{class:"xbtn movebtn",type:"button","aria-label":"Mover "+it.name+" a otra comida","aria-expanded":"false",text:"⇄",onclick:ev=>{ mv.hidden = !mv.hidden; ev.currentTarget.setAttribute("aria-expanded", String(!mv.hidden)); }}),
+        el("button",{class:"xbtn","aria-label":"Quitar "+it.name,text:"×",onclick:()=>{ items = items.filter(x => x.id !== it.id); saveDay(); }})), mv);
     }
     box.append(sec);
   }
