@@ -433,6 +433,12 @@ nav.tabs{border-top:2px solid var(--ink)}
 .chatempty{display:flex;flex-direction:column;gap:10px}
 .chatform{display:flex;gap:8px;align-items:flex-end}
 .chatform textarea{min-height:44px;max-height:120px;resize:none;flex:1}
+.chatcam{width:44px;height:44px;flex-shrink:0;border-radius:10px;border:1.5px solid var(--line);display:grid;place-items:center;cursor:pointer;background:var(--surface);color:var(--accent)}
+.chatcam svg{width:24px;height:24px}
+.chatattach{display:flex;align-items:center;gap:10px;padding:6px;border-radius:10px;background:var(--surface-2)}
+.chatattach img{width:52px;height:52px;object-fit:cover;border-radius:8px}
+.chatattach span{flex:1}
+.msgimg{width:160px;max-width:100%;border-radius:8px}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -588,6 +594,7 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
       <div class="totals num" id="resTotals"></div>
       <div class="field" hidden><label for="resMeal">¿En qué comida lo apunto?</label><select id="resMeal"></select></div>
       <button class="btn" id="addResBtn" type="button">Añadir al diario</button>
+      <button class="btn ghost" id="fixResBtn" type="button">Corregir con el asistente</button>
     </div>
   </section>
 
@@ -798,8 +805,11 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
   <div class="sheet-in chat-in">
     <div class="top"><h2 id="chatTitle">Tu nutricionista</h2><div class="row-actions" style="flex-wrap:nowrap"><button class="btn small ghost" id="chatNew" type="button">Nueva</button><button class="xbtn" id="chatClose" type="button" aria-label="Cerrar">×</button></div></div>
     <div class="chatlog" id="chatLog" aria-live="polite"></div>
+    <div class="chatattach" id="chatAttach" hidden></div>
     <form class="chatform" id="chatForm">
-      <textarea id="chatIn" rows="1" placeholder="Ej. pechuga de pollo con salsa de mostaza y miel" aria-label="Escribe tu pregunta"></textarea>
+      <label class="chatcam" for="chatPhoto" aria-label="Adjuntar foto: plato, carta, etiqueta o producto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></label>
+      <input id="chatPhoto" type="file" accept="image/*" hidden>
+      <textarea id="chatIn" rows="1" placeholder="Pregunta o adjunta una foto" aria-label="Escribe tu pregunta"></textarea>
       <button class="btn" id="chatSend" type="submit">Enviar</button>
     </form>
     <p class="fine">Estimaciones de la IA a partir de tablas de composición; revisa las cantidades. No sustituye a un dietista-nutricionista.</p>
@@ -3306,9 +3316,9 @@ function refFoods(text){
   const hits = allFoods().filter(f => words.some(w => f.key.includes(w))).slice(0, 14);
   return hits.map(f => f.unit ? `${f.name}: ${f.k} kcal, P ${f.p}, C ${f.c}, G ${f.f} por ración` : `${f.name}: ${f.k} kcal, P ${f.p}, C ${f.c}, G ${f.f} por 100 g`).join("\n");
 }
-function chatPrompt(){
+function chatPrompt(withPhoto){
   const r = remaining(), last = chat.filter(m => !m.err).slice(-8);
-  const convo = last.map(m => m.role === "user" ? `Usuario: ${m.text}` : `Nutricionista: ${m.data?.reply || m.text}${m.data?.foods?.length ? ` [alimentos calculados: ${m.data.foods.map(f => `${f.name} ${fmt(f.grams)} g, ${fmt(f.kcal)} kcal`).join("; ")}]` : ""}${m.data?.question ? ` Pregunta: ${m.data.question}` : ""}`).join("\n");
+  const convo = last.map(m => m.role === "user" ? `Usuario${m.photo ? " (envió una foto)" : ""}: ${m.text}` : `Nutricionista: ${m.data?.reply || m.text}${m.data?.foods?.length ? ` [alimentos calculados: ${m.data.foods.map(f => `${f.name} ${fmt(f.grams)} g, ${fmt(f.kcal)} kcal, P ${fmt(f.protein)} C ${fmt(f.carbs)} G ${fmt(f.fat)}${f.ingredients?.length ? ` (ingredientes: ${f.ingredients.map(i => `${i.name} ${fmt(i.grams)} g ${fmt(i.kcal)} kcal`).join(", ")})` : ""}`).join("; ")}]` : ""}${m.data?.assumptions ? ` Suposiciones: ${m.data.assumptions}` : ""}${m.data?.question ? ` Pregunta: ${m.data.question}` : ""}`).join("\n");
   const userText = last.filter(m => m.role === "user").map(m => m.text).join(" ");
   return `Eres el nutricionista deportivo del usuario dentro de su app de nutrición y entreno. Hablas español de España, tuteas, eres directo, cercano y concreto.
 SOLO hablas de alimentación, nutrición, recetas, suplementos e hidratación. Si te preguntan otra cosa, dilo en una frase y reconduce.
@@ -3330,18 +3340,28 @@ ${refFoods(userText) || "(ninguno coincide)"}
 Conversación:
 ${convo}
 
+${withPhoto ? `El último mensaje trae una FOTO adjunta. Puede ser un plato (estima alimentos y gramos con referencias de tamaño), una carta de restaurante (recomienda qué pedir según lo que le falta hoy, con kcal y macros aproximados en "foods"), una etiqueta nutricional (lee los valores de la etiqueta) o productos para comparar. Responde a lo que pida sobre esa foto.` : ""}
+Si el usuario corrige un cálculo anterior (cantidades, ingredientes, cómo se cocinó), recalcula a partir de ese cálculo y devuelve el plato corregido en "foods".
 Responde al último mensaje del usuario. Responde SOLO con JSON así:
 {"reply":"…","foods":[{"name":"Pechuga de pollo con salsa de mostaza y miel","grams":230,"kcal":330,"protein":42,"carbs":14,"fat":11,"ingredients":[{"name":"Pechuga de pollo (cruda)","grams":180,"kcal":198,"protein":41.4,"carbs":0,"fat":2.7}]}],"assumptions":"…","question":""}`;
 }
+let chatPhoto = null;
+function setChatPhoto(f){
+  chatPhoto = f || null; const box = $("chatAttach"); box.replaceChildren(); box.hidden = !chatPhoto;
+  if (chatPhoto) box.append(el("img",{src: URL.createObjectURL(chatPhoto), alt:"Foto adjunta"}), el("span",{class:"small", text:"Foto adjunta"}), el("button",{class:"xbtn", type:"button", "aria-label":"Quitar foto", text:"×", onclick:() => setChatPhoto(null)}));
+}
 async function sendChat(text){
-  text = String(text || "").trim(); if (!text) return;
+  text = String(text || "").trim();
+  if (!text && chatPhoto) text = "Calcúlame las calorías y macros de este plato.";
+  if (!text) return;
   if (chatCtl) return;
   todayItems = curDay === todayIso() ? items : await store.getDay(todayIso());
-  chat.push({role:"user", text: text.slice(0, 1000)}); saveChat(); renderChat();
+  const file = chatPhoto, thumb = file ? await makeThumb(file) : null; setChatPhoto(null); $("chatPhoto").value = "";
+  chat.push({role:"user", text: text.slice(0, 1000), ...(thumb ? {thumb, photo:true} : {})}); saveChat(); renderChat();
   if (!aiReady()){ chat.push({role:"assistant", err:true, text: STANDALONE ? "Para usar el asistente, guarda tu clave de IA (Gemini es gratis) en «Mi plan» → «IA para fotos y menús»." : "La IA no está disponible ahora mismo."}); saveChat(); renderChat(); return; }
   chatCtl = new AbortController(); renderChat();
   try{
-    const d = await askAI(chatPrompt(), {schema: CHAT_SCHEMA, fresh: true});
+    const d = await askAI(chatPrompt(!!file), {file: file ? await toJpegBlob(file) : null, schema: CHAT_SCHEMA, fresh: true});
     const foods = (Array.isArray(d?.foods) ? d.foods : []).slice(0, 6).map(f => ({
       name: String(f.name || "Alimento").slice(0, 90), grams: Math.max(0, num(f.grams) || 0), kcal: Math.max(0, num(f.kcal) || 0),
       protein: Math.max(0, num(f.protein) || 0), carbs: Math.max(0, num(f.carbs) || 0), fat: Math.max(0, num(f.fat) || 0),
@@ -3382,7 +3402,7 @@ function renderChat(){
       el("div",{class:"chips"}, ...QUICK.map(q => el("button",{type:"button", class:"chipbtn", text:q, onclick:() => q.endsWith("…?") ? ($("chatIn").value = q.replace("…?", " "), $("chatIn").focus()) : sendChat(q)})))));
   }
   for (const m of chat){
-    if (m.role === "user"){ log.append(el("div",{class:"msg me"}, el("p",{text:m.text}))); continue; }
+    if (m.role === "user"){ const u = el("div",{class:"msg me"}); if (m.thumb && /^data:image\/jpeg;base64,/.test(m.thumb)) u.append(el("img",{src:m.thumb, alt:"Foto enviada", class:"msgimg"})); u.append(el("p",{text:m.text})); log.append(u); continue; }
     if (m.err){ log.append(el("div",{class:"msg bot err"}, el("p",{text:m.text}))); continue; }
     const b = el("div",{class:"msg bot"});
     if (m.data.reply) b.append(el("p",{text:m.data.reply}));
@@ -3395,6 +3415,18 @@ function renderChat(){
   $("chatSend").disabled = !!chatCtl;
   requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
 }
+$("chatPhoto").onchange = e => { const f = e.target.files[0]; if (f){ setChatPhoto(f); $("chatIn").focus(); } };
+// Abrir el resultado de «Foto del plato» en el chat para corregirlo hablando.
+$("fixResBtn").onclick = () => {
+  const sel = result.filter(r => r.on); if (!sel.length){ toast("Marca al menos un alimento"); return; }
+  const ings = sel.map(r => { const sc = scaled(r); return {name: r.name, grams: r0(r.g), kcal: r0(sc.k), protein: r1(sc.p), carbs: r1(sc.c), fat: r1(sc.f)}; });
+  const tot = ings.reduce((a, i) => ({g: a.g + i.grams, k: a.k + i.kcal, p: a.p + i.protein, c: a.c + i.carbs, f: a.f + i.fat}), {g:0,k:0,p:0,c:0,f:0});
+  chat.push({role:"user", text: lastAi?.hint ? `Foto del plato: ${lastAi.hint}` : "Foto del plato", photo:true, ...(lastAi?.thumb ? {thumb: lastAi.thumb} : {})});
+  chat.push({role:"assistant", data:{reply:"Esto es lo que calculé de tu foto. Dime qué corregir (por ejemplo «era media ración», «sin aceite» o «la carne era pavo») y lo recalculo.",
+    foods:[{name: sel.length === 1 ? sel[0].name : sel.map(r => r.name).join(" con ").slice(0, 90), grams: r0(tot.g), kcal: r0(tot.k), protein: r1(tot.p), carbs: r1(tot.c), fat: r1(tot.f), ingredients: ings}],
+    assumptions: lastAi?.note || "", question:""}});
+  saveChat(); openChat();
+};
 $("chatForm").addEventListener("submit", e => { e.preventDefault(); const v = $("chatIn").value; $("chatIn").value = ""; sendChat(v); });
 $("chatClose").onclick = closeChat;
 $("chatNew").onclick = () => { chatCtl?.abort(); chat = []; saveChat(); renderChat(); $("chatIn").focus(); };
