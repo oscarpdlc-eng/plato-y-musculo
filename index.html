@@ -153,7 +153,8 @@ nav.tabs button.fab{background:none;color:var(--ink);padding-top:0}
 .fab-c{width:60px;height:60px;margin-top:-30px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25);border:4px solid var(--surface)}
 nav.tabs button.fab svg{width:28px;height:28px}
 .headright{display:contents}
-header.top .planbtn{order:2;margin-left:auto}
+header.top .planbtn{order:2;margin-left:0}
+header.top #askBtn{margin-left:auto}
 header.top .datebar{order:3;width:100%;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px}
 header.top .datebar .iconbtn{border:none;background:none}
 .planbtn{display:flex;flex-direction:column;align-items:center;gap:1px;border:none;background:none;color:var(--ink);font:inherit;font-size:.66rem;font-weight:700;cursor:pointer;padding:2px 4px;border-radius:8px}
@@ -413,6 +414,25 @@ nav.tabs{border-top:2px solid var(--ink)}
 .iteminfo{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;background:var(--surface-2)}
 .iteminfo-h{display:flex;gap:12px;align-items:center}
 .iteminfo-img{width:84px;height:84px;object-fit:cover;border-radius:8px;flex-shrink:0}
+.askbar{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--surface)}
+.askbar svg{width:22px;height:22px;flex-shrink:0;color:var(--accent)}
+.askbar input{border:none;background:none;padding:8px 2px;min-width:0;flex:1}
+.askbar input:focus-visible{outline:none}
+.askbar:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.chat-in{height:88%;max-height:88%;gap:10px}
+.chatlog{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px;min-height:0}
+.msg{max-width:92%;padding:10px 12px;border-radius:12px;display:flex;flex-direction:column;gap:8px}
+.msg p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--surface-2);border-bottom-left-radius:4px;width:92%}
+.msg.err{background:color-mix(in srgb,var(--bad) 14%,var(--surface))}
+.chatq{font-weight:700}
+.chatfood{background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.chatacts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chatacts select{width:auto;padding:6px 8px;font-size:.85rem}
+.chatempty{display:flex;flex-direction:column;gap:10px}
+.chatform{display:flex;gap:8px;align-items:flex-end}
+.chatform textarea{min-height:44px;max-height:120px;resize:none;flex:1}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -432,6 +452,7 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
         <span class="datelabel num" id="dateLabel">Hoy</span>
         <button class="iconbtn" id="nextDay" aria-label="Día siguiente">›</button>
       </div>
+      <button class="planbtn" id="askBtn" type="button" aria-label="Abrir el asistente de nutrición"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.6" stroke-linecap="round"/></svg><span>Asistente</span></button>
       <button class="planbtn" data-tab="plan" type="button" aria-label="Mi plan: datos, objetivos y ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg><span>Mi plan</span></button>
     </div>
   </header>
@@ -458,6 +479,11 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
       </div>
     </div>
 
+    <form class="askbar" id="askForm" role="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
+      <input id="askIn" type="text" autocomplete="off" enterkeyhint="send" placeholder="Pregúntale a tu nutricionista…" aria-label="Pregúntale a tu nutricionista">
+      <button class="btn small" type="submit">Preguntar</button>
+    </form>
     <div class="card">
       <div class="top"><h2>Comidas</h2><button class="btn small" id="addGo" type="button">+ Añadir comida</button></div>
       <div id="meals" style="display:flex;flex-direction:column;gap:14px"></div>
@@ -766,6 +792,17 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
   <div class="wkbar-in">
     <button type="button" id="wkBarGo" class="wkbar-info" aria-label="Ir al entreno"><span id="wkBarSes"></span><b id="wkBarTime" class="num">0:00</b></button>
     <div class="wkbar-btns"><button type="button" id="wkPause">❚❚ Pausar</button><button type="button" id="wkEnd" class="end">Terminar</button></div>
+  </div>
+</div>
+<div id="chatSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="chatTitle">
+  <div class="sheet-in chat-in">
+    <div class="top"><h2 id="chatTitle">Tu nutricionista</h2><div class="row-actions" style="flex-wrap:nowrap"><button class="btn small ghost" id="chatNew" type="button">Nueva</button><button class="xbtn" id="chatClose" type="button" aria-label="Cerrar">×</button></div></div>
+    <div class="chatlog" id="chatLog" aria-live="polite"></div>
+    <form class="chatform" id="chatForm">
+      <textarea id="chatIn" rows="1" placeholder="Ej. pechuga de pollo con salsa de mostaza y miel" aria-label="Escribe tu pregunta"></textarea>
+      <button class="btn" id="chatSend" type="submit">Enviar</button>
+    </form>
+    <p class="fine">Estimaciones de la IA a partir de tablas de composición; revisa las cantidades. No sustituye a un dietista-nutricionista.</p>
   </div>
 </div>
 <div id="sumSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sumTitle"><div class="sheet-in" id="sumBody"></div></div>
@@ -2828,7 +2865,7 @@ function discardWorkout(){ endWorkoutState(); renderTrain(); toast("Entreno desc
 function finishWorkout(){ openSummary(); }
 
 // Información guardada con cada alimento: lo que dijo la IA, datos del escáner o la receta del menú.
-const SRC_LABEL = {foto:"Foto con IA", escaner:"Escáner de código de barras", busqueda:"Lista de alimentos", mano:"Apuntado a mano", menu:"Receta del menú"};
+const SRC_LABEL = {asistente:"Asistente de nutrición", foto:"Foto con IA", escaner:"Escáner de código de barras", busqueda:"Lista de alimentos", mano:"Apuntado a mano", menu:"Receta del menú"};
 const hasInfo = it => !!(it.note || it.thumb || it.steps?.length || it.ing?.length || it.nutri || it.grp);
 function itemInfo(it){
   if (!it.src && !hasInfo(it)) return null;
@@ -3244,6 +3281,127 @@ function renderBackupInfo(){
   $("backupWarn").hidden = !STANDALONE;
   $("backupLast").textContent = last ? `Última copia: ${new Date(last).toLocaleDateString("es-ES", {day:"numeric", month:"long"})}${days ? ` (hace ${days} ${days === 1 ? "día" : "días"})` : " (hoy)"}.` : "Aún no has descargado ninguna copia desde este móvil.";
 }
+
+/* ---------- asistente de nutrición (chat) ---------- */
+const CHAT_ING = {type:"object", additionalProperties:false, required:["name","grams","kcal","protein","carbs","fat"], properties:{
+  name:{type:"string"}, grams:{type:"number"}, kcal:{type:"number"}, protein:{type:"number"}, carbs:{type:"number"}, fat:{type:"number"}}};
+const CHAT_SCHEMA = {type:"object", additionalProperties:false, required:["reply","foods","assumptions","question"], properties:{
+  reply:{type:"string"},
+  foods:{type:"array", items:{type:"object", additionalProperties:false, required:["name","grams","kcal","protein","carbs","fat","ingredients"], properties:{
+    name:{type:"string"}, grams:{type:"number"}, kcal:{type:"number"}, protein:{type:"number"}, carbs:{type:"number"}, fat:{type:"number"}, ingredients:{type:"array", items:CHAT_ING}}}},
+  assumptions:{type:"string"}, question:{type:"string"}}};
+let chat = [], chatCtl = null;
+try{ chat = JSON.parse(localStorage.getItem("pym.chat") || "[]"); if (!Array.isArray(chat)) chat = []; }catch(e){ chat = []; }
+function saveChat(){ try{ localStorage.setItem("pym.chat", JSON.stringify(chat.slice(-30))); }catch(e){} }
+const QUICK = ["¿Cuántas calorías tiene…?", "¿Qué ceno con lo que me queda hoy?", "¿Me cabe un helado hoy?", "Ideas de merienda con mucha proteína", "¿Qué como antes de entrenar?"];
+function openChat(firstMsg){
+  $("chatSheet").hidden = false; document.body.classList.add("sheet-on");
+  renderChat();
+  if (firstMsg) sendChat(firstMsg); else setTimeout(() => $("chatIn").focus(), 60);
+}
+function closeChat(){ $("chatSheet").hidden = true; document.body.classList.remove("sheet-on"); chatCtl?.abort(); }
+function refFoods(text){
+  // Valores de referencia de la app para los ingredientes que se mencionan: así las cuentas cuadran con lo que ya apuntas.
+  const words = norm(text).split(/[^a-zñ0-9]+/).filter(w => w.length > 3);
+  const hits = allFoods().filter(f => words.some(w => f.key.includes(w))).slice(0, 14);
+  return hits.map(f => f.unit ? `${f.name}: ${f.k} kcal, P ${f.p}, C ${f.c}, G ${f.f} por ración` : `${f.name}: ${f.k} kcal, P ${f.p}, C ${f.c}, G ${f.f} por 100 g`).join("\n");
+}
+function chatPrompt(){
+  const r = remaining(), last = chat.filter(m => !m.err).slice(-8);
+  const convo = last.map(m => m.role === "user" ? `Usuario: ${m.text}` : `Nutricionista: ${m.data?.reply || m.text}${m.data?.foods?.length ? ` [alimentos calculados: ${m.data.foods.map(f => `${f.name} ${fmt(f.grams)} g, ${fmt(f.kcal)} kcal`).join("; ")}]` : ""}${m.data?.question ? ` Pregunta: ${m.data.question}` : ""}`).join("\n");
+  const userText = last.filter(m => m.role === "user").map(m => m.text).join(" ");
+  return `Eres el nutricionista deportivo del usuario dentro de su app de nutrición y entreno. Hablas español de España, tuteas, eres directo, cercano y concreto.
+SOLO hablas de alimentación, nutrición, recetas, suplementos e hidratación. Si te preguntan otra cosa, dilo en una frase y reconduce.
+Cuando te pregunten por las calorías o macros de un plato o alimento:
+- Desglósalo por ingredientes con gramos (crudo o cocinado, dilo), kcal, proteína, carbohidratos y grasa de cada uno, y el total del plato en "foods".
+- Usa los valores de referencia de abajo cuando encajen; si no, tablas BEDCA/USDA.
+- Si faltan cantidades, supón una ración normal en España, explícalo en "assumptions" y, si el cambio sería grande (aceite, salsas, tamaño), haz UNA pregunta corta en "question".
+- No inventes precisión: redondea a enteros (macros con 1 decimal como mucho).
+Si la pregunta es general (qué cenar, si algo le cabe hoy, consejos), responde en "reply" con datos de su día; incluye en "foods" lo que le propongas comer si tiene cifras.
+"reply": máximo 4 frases, sin listas largas ni markdown. No repitas en "reply" el desglose que ya va en "foods".
+Para personas con alguna enfermedad o dieta médica, recuerda consultar a un dietista-nutricionista.
+
+Datos del usuario: ${contextText()}
+Objetivo de hoy (${dayTarget(todayIso()).kind === "train" ? "día de entreno" : dayTarget(todayIso()).kind === "rest" ? "día de descanso" : "día normal"}): ${fmt(r.tg.kcal)} kcal, ${r.tg.prot} g proteína, ${r.tg.carb} g carbohidratos, ${r.tg.fat} g grasa.
+Lleva comido hoy: ${fmt(r.t.k)} kcal, ${fmt(r.t.p)} g P, ${fmt(r.t.c)} g C, ${fmt(r.t.f)} g G. Le falta: ${fmt(Math.max(0, r.k))} kcal, ${fmt(Math.max(0, r.p))} g P, ${fmt(Math.max(0, r.c))} g C, ${fmt(Math.max(0, r.f))} g G.
+Valores de referencia de la app:
+${refFoods(userText) || "(ninguno coincide)"}
+
+Conversación:
+${convo}
+
+Responde al último mensaje del usuario. Responde SOLO con JSON así:
+{"reply":"…","foods":[{"name":"Pechuga de pollo con salsa de mostaza y miel","grams":230,"kcal":330,"protein":42,"carbs":14,"fat":11,"ingredients":[{"name":"Pechuga de pollo (cruda)","grams":180,"kcal":198,"protein":41.4,"carbs":0,"fat":2.7}]}],"assumptions":"…","question":""}`;
+}
+async function sendChat(text){
+  text = String(text || "").trim(); if (!text) return;
+  if (chatCtl) return;
+  todayItems = curDay === todayIso() ? items : await store.getDay(todayIso());
+  chat.push({role:"user", text: text.slice(0, 1000)}); saveChat(); renderChat();
+  if (!aiReady()){ chat.push({role:"assistant", err:true, text: STANDALONE ? "Para usar el asistente, guarda tu clave de IA (Gemini es gratis) en «Mi plan» → «IA para fotos y menús»." : "La IA no está disponible ahora mismo."}); saveChat(); renderChat(); return; }
+  chatCtl = new AbortController(); renderChat();
+  try{
+    const d = await askAI(chatPrompt(), {schema: CHAT_SCHEMA, fresh: true});
+    const foods = (Array.isArray(d?.foods) ? d.foods : []).slice(0, 6).map(f => ({
+      name: String(f.name || "Alimento").slice(0, 90), grams: Math.max(0, num(f.grams) || 0), kcal: Math.max(0, num(f.kcal) || 0),
+      protein: Math.max(0, num(f.protein) || 0), carbs: Math.max(0, num(f.carbs) || 0), fat: Math.max(0, num(f.fat) || 0),
+      ingredients: (Array.isArray(f.ingredients) ? f.ingredients : []).slice(0, 12).map(i => ({name: String(i.name || "").slice(0, 80), grams: Math.max(0, num(i.grams) || 0), kcal: Math.max(0, num(i.kcal) || 0), protein: num(i.protein) || 0, carbs: num(i.carbs) || 0, fat: num(i.fat) || 0}))}));
+    chat.push({role:"assistant", data:{reply: String(d?.reply || "").slice(0, 1200), foods, assumptions: String(d?.assumptions || "").slice(0, 500), question: String(d?.question || "").slice(0, 300)}});
+  }catch(e){
+    if (e?.code !== "cancelled") chat.push({role:"assistant", err:true, text: errText(e, "No he podido responder. Inténtalo de nuevo.")});
+  }finally{ chatCtl = null; saveChat(); renderChat(); }
+}
+function chatFoodCard(f){
+  const card = el("div",{class:"chatfood"});
+  card.append(el("div",{class:"ex-head"}, el("h3",{text:f.name}), el("b",{class:"num", text: fmt(f.kcal) + " kcal"})));
+  card.append(el("div",{class:"small muted num", text:`${f.grams ? fmt(f.grams) + " g · " : ""}P ${fmt(f.protein)} g · C ${fmt(f.carbs)} g · G ${fmt(f.fat)} g`}));
+  if (f.ingredients?.length){
+    const ul = el("ul",{class:"ing"}); f.ingredients.forEach(i => ul.append(el("li",{}, el("span",{text:`${i.name}${i.grams ? " · " + fmt(i.grams) + " g" : ""}`}), el("b",{class:"num", text: fmt(i.kcal) + " kcal"}))));
+    card.append(el("details",{}, el("summary",{text:`Desglose (${f.ingredients.length} ingredientes)`}), ul));
+  }
+  const meal = el("select",{"aria-label":"Comida"}); MEALS.forEach(([v, l]) => meal.append(el("option",{value:v, text:l.split(" /")[0]}))); meal.value = addMeal || defaultMeal();
+  const addB = el("button",{class:"btn small", type:"button", text:"Añadir", onclick: () => {
+    items.push({id: uid(), name: f.name, ...(f.grams ? {g: r0(f.grams)} : {}), kcal: r0(f.kcal), p: r1(f.protein), c: r1(f.carbs), f: r1(f.fat), meal: meal.value,
+      src:"asistente", note: lastAssumptions(f), ...(f.ingredients?.length ? {ing: f.ingredients.map(i => ({name:i.name, grams:i.grams}))} : {})});
+    saveDay(); addB.disabled = true; addB.textContent = "Añadido ✓"; toast(`Añadido a ${MEALS.find(m => m[0] === meal.value)[1].split(" /")[0].toLowerCase()} (${dateName(curDay).toLowerCase()})`);
+  }});
+  const saveB = el("button",{class:"btn small ghost", type:"button", text:"Guardar en Mis alimentos", onclick: () => {
+    saveMyFood(f.grams > 0 ? {name: f.name, k: r1(f.kcal * 100 / f.grams), p: r1(f.protein * 100 / f.grams), c: r1(f.carbs * 100 / f.grams), f: r1(f.fat * 100 / f.grams), por: [["1 ración", r0(f.grams)]]}
+      : {name: f.name, unit: true, k: r0(f.kcal), p: r1(f.protein), c: r1(f.carbs), f: r1(f.fat), por: []});
+    saveB.disabled = true; saveB.textContent = "Guardado ✓"; toast("Guardado en «Mis alimentos»");
+  }});
+  card.append(el("div",{class:"chatacts"}, meal, addB, saveB));
+  return card;
+}
+function lastAssumptions(f){ const m = [...chat].reverse().find(x => x.data?.foods?.includes(f)); return (m?.data?.assumptions || "").slice(0, 400); }
+function renderChat(){
+  const log = $("chatLog"); log.replaceChildren();
+  if (!chat.length){
+    log.append(el("div",{class:"chatempty"},
+      el("p",{class:"small", text:"Pregúntame por cualquier plato o alimento y te lo desgloso por ingredientes, con kcal y macros. Sé lo que llevas comido hoy y tu objetivo."}),
+      el("div",{class:"chips"}, ...QUICK.map(q => el("button",{type:"button", class:"chipbtn", text:q, onclick:() => q.endsWith("…?") ? ($("chatIn").value = q.replace("…?", " "), $("chatIn").focus()) : sendChat(q)})))));
+  }
+  for (const m of chat){
+    if (m.role === "user"){ log.append(el("div",{class:"msg me"}, el("p",{text:m.text}))); continue; }
+    if (m.err){ log.append(el("div",{class:"msg bot err"}, el("p",{text:m.text}))); continue; }
+    const b = el("div",{class:"msg bot"});
+    if (m.data.reply) b.append(el("p",{text:m.data.reply}));
+    m.data.foods.forEach(f => b.append(chatFoodCard(f)));
+    if (m.data.assumptions) b.append(el("p",{class:"fine", text:"Suposiciones: " + m.data.assumptions}));
+    if (m.data.question) b.append(el("p",{class:"chatq", text:m.data.question}));
+    log.append(b);
+  }
+  if (chatCtl) log.append(el("div",{class:"msg bot"}, el("p",{class:"small"}, el("span",{class:"spinner"}), " Pensando…"), el("button",{class:"linkbtn", type:"button", text:"Detener", onclick:() => chatCtl?.abort()})));
+  $("chatSend").disabled = !!chatCtl;
+  requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
+}
+$("chatForm").addEventListener("submit", e => { e.preventDefault(); const v = $("chatIn").value; $("chatIn").value = ""; sendChat(v); });
+$("chatClose").onclick = closeChat;
+$("chatNew").onclick = () => { chatCtl?.abort(); chat = []; saveChat(); renderChat(); $("chatIn").focus(); };
+$("chatSheet").addEventListener("click", e => { if (e.target.id === "chatSheet") closeChat(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("chatSheet").hidden) closeChat(); });
+$("askBtn").onclick = () => openChat();
+$("askForm").addEventListener("submit", e => { e.preventDefault(); const v = $("askIn").value.trim(); $("askIn").value = ""; openChat(v); });
 
 /* ---------- avisar de errores inesperados en vez de quedarse parado ---------- */
 window.addEventListener("error", e => toast("Algo ha fallado: " + String(e.message || "error").slice(0, 80)));
