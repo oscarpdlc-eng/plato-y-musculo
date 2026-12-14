@@ -441,6 +441,36 @@ nav.tabs{border-top:2px solid var(--ink)}
 .msgimg{width:160px;max-width:100%;border-radius:8px}
 .delbar{display:flex;flex-direction:column;gap:8px;padding:8px 12px 12px;background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
 .btn.danger{background:var(--bad);color:#fff}
+.scanresult{display:flex;flex-direction:column;gap:10px}
+.prodcard{display:flex;flex-direction:column;gap:12px;padding:14px;border:2px solid var(--ink);border-radius:10px;background:var(--surface)}
+.prodhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.prodhead h3{font-size:1.1rem;overflow-wrap:anywhere}
+.nlabel{width:100%;border-collapse:collapse;font-size:.9rem;border-top:6px solid var(--ink);border-bottom:6px solid var(--ink)}
+.nlabel caption{text-align:left;font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;padding-bottom:4px}
+.nlabel th,.nlabel td{padding:5px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:500}
+.nlabel td{text-align:right;font-weight:700}
+.nlabel tr.big th,.nlabel tr.big td{font-family:var(--display);font-stretch:80%;font-weight:900;font-size:1.15rem;border-bottom:3px solid var(--ink)}
+.nlabel tr.hl th,.nlabel tr.hl td{color:var(--prot);font-weight:800}
+.nlabel tr.sub th{padding-left:14px;color:var(--muted);font-size:.84rem}
+.nlabel tr.ratio th,.nlabel tr.ratio td{border-bottom:none;color:var(--accent);font-weight:800}
+.prodqty{display:flex;flex-direction:column;gap:8px}
+.qtyrow{display:flex;align-items:center;gap:8px}
+.qtyrow input{width:96px}
+.scancmp{display:flex;flex-direction:column;gap:8px}
+.scancmp:empty{display:none}
+.chipbtn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cmpwrap{overflow-x:auto;border:1.5px solid var(--line);border-radius:10px}
+.cmptable{width:100%;border-collapse:collapse;font-size:.84rem}
+.cmptable th,.cmptable td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+.cmptable thead th{font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);background:var(--surface-2);font-weight:700}
+.cmptable th[scope=row],.cmptable thead th:first-child{text-align:left;width:46%}
+.cmptable tr:last-child th,.cmptable tr:last-child td{border-bottom:none}
+.cmptable tr.cur{background:var(--accent-soft)}
+.cmptable tr.cur th{box-shadow:inset 4px 0 0 var(--accent)}
+.cmptable td.best{color:var(--good);font-weight:800}
+.cmpname{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;font-size:.84rem;line-height:1.25}
+.linkish{border:none;background:none;padding:0;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.scanmanual summary{font-size:.85rem}
 .daychip{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--ink)}
 .daychip.rest{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:.9rem;z-index:30;max-width:calc(100% - 32px)}
@@ -540,11 +570,12 @@ body{margin:0} img{max-width:100%} [hidden]{display:none!important}
       <div id="scanPanel" class="foodpanel">
         <div id="scanCam" class="scancam" hidden><video id="scanVideo" playsinline muted autoplay></video><span class="scanframe" aria-hidden="true"></span></div>
         <p class="status" id="scanStatus" hidden></p>
-        <div class="field"><label for="scanCode">O escribe los números del código</label>
-          <div class="row-actions" style="flex-wrap:nowrap"><input id="scanCode" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej. 8410000000000"><button class="btn small" id="scanGo" type="button">Buscar</button></div></div>
-        <div id="scanResult" style="display:flex;flex-direction:column;gap:10px"></div>
-        <div id="scanRecent" class="foodres"></div>
-        <p class="fine">Datos de Open Food Facts, una base abierta hecha por voluntarios: revisa que coincidan con la etiqueta. Cada producto escaneado se guarda en «Mis alimentos».</p>
+        <div id="scanResult" class="scanresult"></div>
+        <div id="scanRecent" class="scancmp"></div>
+        <details class="scanmanual"><summary>¿No lo lee? Escribe el código</summary>
+          <div class="row-actions" style="flex-wrap:nowrap;margin-top:8px"><input id="scanCode" type="text" inputmode="numeric" autocomplete="off" placeholder="Los números bajo las barras" aria-label="Código de barras"><button class="btn small" id="scanGo" type="button">Buscar</button></div>
+        </details>
+        <p class="fine">Datos de Open Food Facts (base abierta): si algo no cuadra, manda la etiqueta.</p>
       </div>
         </div>
       </section>
@@ -1770,16 +1801,39 @@ function scanMsg(t, err){ const s = $("scanStatus"); s.textContent = t; s.classL
 const scannedList = () => { try{ return JSON.parse(localStorage.getItem("pym.scanned") || "[]"); }catch(e){ return []; } };
 function pushScanned(f){
   if (!f.code) return;
-  const keep = {name:f.name, k:f.k, p:f.p, c:f.c, f:f.f, por:f.por || [], code:f.code, nutri:f.nutri || null, sugar:f.sugar ?? null, salt:f.salt ?? null};
-  try{ localStorage.setItem("pym.scanned", JSON.stringify([keep, ...scannedList().filter(x => x.code !== f.code)].slice(0, 20))); }catch(e){}
+  const old = scannedList().find(x => x.code === f.code) || {};
+  const keep = {name:f.name, k:f.k, p:f.p, c:f.c, f:f.f, por:f.por || [], code:f.code, nutri:f.nutri || old.nutri || null, sugar:f.sugar ?? old.sugar ?? null, salt:f.salt ?? old.salt ?? null, sat:f.sat ?? old.sat ?? null, fiber:f.fiber ?? old.fiber ?? null, quantity:f.quantity || old.quantity || null, t: Date.now()};
+  try{ localStorage.setItem("pym.scanned", JSON.stringify([keep, ...scannedList().filter(x => x.code !== f.code)].slice(0, 15))); }catch(e){}
 }
-function renderScanRecent(){
+// Tabla para comparar los últimos 15 productos escaneados (por 100 g). El mejor valor de cada columna sale en verde.
+let scanSort = "recent";
+const protPer100k = x => x.k > 0 ? x.p * 100 / x.k : 0;
+function renderScanRecent(curCode){
   const box = $("scanRecent"); if (!box) return; box.replaceChildren();
-  const list = scannedList(); if (!list.length) return;
-  box.append(el("span",{class:"label", text:"Escaneados hace poco"}));
-  list.forEach(x => box.append(el("button",{type:"button", class:"foodrow", onclick:() => { stopScan(); $("scanRecent").replaceChildren(); showProduct({...x, fromMine: myFoods.some(m => m.code === x.code)}); }},
-    el("span",{class:"foodname"}, x.name, x.nutri && /^[a-e]$/.test(x.nutri) ? el("span",{class:"nutri small-n n-" + x.nutri, text:x.nutri.toUpperCase()}) : null),
-    el("span",{class:"num small muted", text:`${fmt(x.k)} kcal · P ${fmt(x.p)} /100 g`}))));
+  let list = scannedList(); if (!list.length) return;
+  if (curCode && list.length < 2){ return; }
+  const sorters = {recent: null, prot: (a, b) => b.p - a.p, fat: (a, b) => a.f - b.f, kcal: (a, b) => a.k - b.k, ratio: (a, b) => protPer100k(b) - protPer100k(a)};
+  if (sorters[scanSort]) list = [...list].sort(sorters[scanSort]);
+  const best = {k: Math.min(...list.map(x => x.k)), p: Math.max(...list.map(x => x.p)), f: Math.min(...list.map(x => x.f)), r: Math.max(...list.map(protPer100k))};
+  box.append(el("div",{class:"top"}, el("span",{class:"label", text: curCode ? "Comparar con tus últimos escaneos" : "Tus últimos escaneos"}), el("span",{class:"fine", text:"por 100 g"})));
+  const chips = el("div",{class:"chips"});
+  [["recent","Recientes"],["prot","Más proteína"],["fat","Menos grasa"],["kcal","Menos kcal"],["ratio","Más prot./kcal"]].forEach(([k, l]) =>
+    chips.append(el("button",{type:"button", class:"chipbtn" + (scanSort === k ? " on" : ""), "aria-pressed":String(scanSort === k), text:l, onclick:() => { scanSort = k; renderScanRecent(curCode); }})));
+  box.append(chips);
+  const wrap = el("div",{class:"cmpwrap"}), t = el("table",{class:"cmptable"});
+  t.append(el("thead",{}, el("tr",{}, el("th",{scope:"col", text:"Producto"}), el("th",{scope:"col", text:"kcal"}), el("th",{scope:"col", text:"Prot."}), el("th",{scope:"col", text:"Grasa"}), el("th",{scope:"col", title:"Gramos de proteína por cada 100 kcal", text:"P/100 kcal"}))));
+  const tb = el("tbody");
+  for (const x of list){
+    const cur = x.code === curCode, cell = (v, isBest, txt) => el("td",{class:"num" + (isBest ? " best" : ""), text: txt});
+    const tr = el("tr",{class: cur ? "cur" : ""},
+      el("th",{scope:"row"}, cur ? el("span",{class:"cmpname", text:x.name}) : el("button",{type:"button", class:"cmpname linkish", text:x.name, onclick:() => { stopScan(); showProduct({...x, fromMine: myFoods.some(m => m.code === x.code)}); }}),
+        x.nutri && /^[a-e]$/.test(x.nutri) ? el("span",{class:"nutri small-n n-" + x.nutri, text:x.nutri.toUpperCase()}) : null),
+      cell(x.k, list.length > 1 && x.k === best.k, fmt(x.k)), cell(x.p, list.length > 1 && x.p === best.p, String(r1(x.p)).replace(".", ",")),
+      cell(x.f, list.length > 1 && x.f === best.f, String(r1(x.f)).replace(".", ",")), cell(0, list.length > 1 && protPer100k(x) === best.r, String(r1(protPer100k(x))).replace(".", ",")));
+    tb.append(tr);
+  }
+  t.append(tb); wrap.append(t); box.append(wrap);
+  box.append(el("p",{class:"fine", text:"En verde, el mejor de cada columna. «P/100 kcal» es la proteína por cada 100 kcal: cuanto más alta, más proteína por menos calorías. Toca un producto para abrir su ficha."}));
 }
 function stopScan(){
   clearInterval(scanTimer); scanTimer = null;
@@ -1817,7 +1871,6 @@ async function startScan(){
 }
 function gotCode(code){
   code = String(code).replace(/\D/g, ""); if (code.length < 8) return;
-  $("scanRecent").replaceChildren();
   scanBusy = true; stopScan(); try{ navigator.vibrate?.(60); }catch(e){}
   $("scanCode").value = code; lookupCode(code).finally(() => { scanBusy = false; });
 }
@@ -1844,7 +1897,7 @@ async function lookupCode(code){
   if (sq > 0) por.push(["1 porción", Math.round(sq)]);
   if (pq > 0 && pq !== sq && pq <= 2000) por.push(["envase entero", Math.round(pq)]);
   showProduct({name: brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${name} (${brand})` : name, k: r1(k), p: r1(+n.proteins_100g || 0), c: r1(+n.carbohydrates_100g || 0), f: r1(+n.fat_100g || 0),
-    sugar: n.sugars_100g, salt: n.salt_100g, nutri: p.nutriscore_grade, quantity: p.quantity, por, code});
+    sugar: n.sugars_100g, salt: n.salt_100g, sat: n["saturated-fat_100g"], fiber: n.fiber_100g, brand, nutri: p.nutriscore_grade, quantity: p.quantity, por, code});
 }
 function notFound(code, p){
   const box = $("scanResult");
@@ -1856,25 +1909,32 @@ function notFound(code, p){
 }
 function showProduct(f){
   scanProd = f; const box = $("scanResult"); box.replaceChildren();
-  const head = el("div",{class:"ex-head"}, el("h3",{text:f.name}), f.nutri && /^[a-e]$/.test(f.nutri) ? el("span",{class:"nutri n-" + f.nutri, text:"Nutri-Score " + f.nutri.toUpperCase()}) : null);
-  box.append(head);
-  box.append(el("p",{class:"small muted num", text:`Por 100 g: ${fmt(f.k)} kcal · P ${fmt(f.p)} g · C ${fmt(f.c)} g · G ${fmt(f.f)} g` + (f.sugar != null ? ` · azúcares ${fmt(+f.sugar)} g` : "") + (f.salt != null ? ` · sal ${String(r1(+f.salt)).replace(".", ",")} g` : "")}));
-  if (f.fromMine) box.append(el("p",{class:"fine", text:"Guardado en «Mis alimentos»."}));
   pushScanned(f);
+  const card = el("div",{class:"prodcard"});
+  card.append(el("div",{class:"prodhead"},
+    el("div",{style:"min-width:0"}, el("h3",{text:f.name}), el("span",{class:"small muted", text:[f.quantity, f.fromMine ? "Guardado en Mis alimentos" : ""].filter(Boolean).join(" · ")})),
+    f.nutri && /^[a-e]$/.test(f.nutri) ? el("span",{class:"nutri n-" + f.nutri, text:"Nutri-Score " + f.nutri.toUpperCase()}) : null));
+  // Tabla tipo etiqueta nutricional, por 100 g
+  const lab = el("table",{class:"nlabel"}), row = (l, raw, cls, txt) => raw == null || raw === "" || Number.isNaN(+raw) ? null : el("tr",{class: cls || ""}, el("th",{scope:"row", text:l}), el("td",{class:"num", text: txt ?? (String(r1(+raw)).replace(".", ",") + " g")}));
+  lab.append(el("caption",{text:"Por 100 g"}), el("tbody",{},
+    row("Energía", f.k, "big", fmt(f.k) + " kcal"), row("Proteína", f.p, "hl"), row("Hidratos de carbono", f.c),
+    row("de los cuales azúcares", f.sugar, "sub"), row("Grasas", f.f),
+    row("de las cuales saturadas", f.sat, "sub"), row("Fibra", f.fiber),
+    row("Sal", f.salt), row("Proteína por cada 100 kcal", protPer100k(f), "ratio")));
+  card.append(lab);
+  // Cantidad y acciones
   const chips = el("div",{class:"chips"}); [...(f.por || []), ["100 g", 100]].forEach(([l, g]) => chips.append(el("button",{type:"button", class:"chipbtn", text:`${l} (${fmt(g)} g)`, onclick:() => { $("scanG").value = g; scanPrev(); }})));
-  box.append(chips);
-  const gi = el("input",{type:"number", id:"scanG", min:"1", inputmode:"decimal"}); gi.value = f.por?.[0]?.[1] || 100; gi.oninput = scanPrev;
+  const gi = el("input",{type:"number", id:"scanG", min:"1", inputmode:"decimal", "aria-label":"Gramos"}); gi.value = f.por?.[0]?.[1] || 100; gi.oninput = scanPrev;
   const ms = el("select",{id:"scanMeal", hidden:""}); fillMealSelect(ms); ms.value = addMeal || ms.value;
-  box.append(el("div",{class:"field"}, el("label",{for:"scanG", text:"Gramos"}), gi), ms);
-  box.append(el("p",{class:"small num", id:"scanPrev"}));
+  card.append(el("div",{class:"prodqty"}, el("span",{class:"label", text:"Cantidad"}), chips, el("div",{class:"qtyrow"}, gi, el("span",{class:"small", text:"g"}), el("span",{class:"small num", id:"scanPrev"}))), ms);
   const isMine = () => f.fromMine || myFoods.some(x => x.code && x.code === f.code);
-  const saveB = el("button",{class:"btn ghost", type:"button", text: isMine() ? "Guardado ✓" : "Guardar para luego", onclick: () => { saveMyFood({name: f.name, k: f.k, p: f.p, c: f.c, f: f.f, por: f.por || [], code: f.code}); saveB.textContent = "Guardado ✓"; saveB.disabled = true; toast("Guardado en «Mis alimentos»"); }});
+  const saveB = el("button",{class:"btn ghost", type:"button", text: isMine() ? "Guardado ✓" : "Guardar", onclick: () => { saveMyFood({name: f.name, k: f.k, p: f.p, c: f.c, f: f.f, por: f.por || [], code: f.code}); saveB.textContent = "Guardado ✓"; saveB.disabled = true; toast("Guardado en «Mis alimentos»"); }});
   saveB.disabled = isMine();
-  box.append(el("div",{class:"row-actions"}, el("button",{class:"btn", type:"button", text:"Añadir al diario", onclick: addScanned}), saveB));
-  box.append(el("button",{class:"btn scanagain", type:"button", onclick: startScan}, "Escanear otro producto"));
-  scanPrev();
+  card.append(el("div",{class:"row-actions"}, el("button",{class:"btn", type:"button", text:"Añadir al diario", onclick: addScanned}), saveB));
+  box.append(card, el("button",{class:"btn scanagain", type:"button", onclick: startScan}, "Escanear otro para comparar"));
+  scanPrev(); renderScanRecent(f.code);
 }
-function scanPrev(){ const f = scanProd, g = Math.max(0, num($("scanG")?.value) || 0), m = g / 100; if (f && $("scanPrev")) $("scanPrev").textContent = `${fmt(f.k*m)} kcal · P ${fmt(f.p*m)} g · C ${fmt(f.c*m)} g · G ${fmt(f.f*m)} g`; }
+function scanPrev(){ const f = scanProd, g = Math.max(0, num($("scanG")?.value) || 0), m = g / 100; if (f && $("scanPrev")) $("scanPrev").textContent = `= ${fmt(f.k*m)} kcal · P ${fmt(f.p*m)} · C ${fmt(f.c*m)} · G ${fmt(f.f*m)}`; }
 function addScanned(){
   const f = scanProd, g = num($("scanG").value); if (!f || !g || g <= 0){ toast("Pon los gramos"); return; }
   const m = g / 100;
@@ -1886,7 +1946,7 @@ function addScanned(){
   $("scanResult").replaceChildren(el("p",{class:"small", text:`Añadido: ${f.name}.`}), el("button",{class:"btn ghost", type:"button", text:"Escanear otro", onclick: startScan}));
 }
 function openScan(){ openOpt("scan"); }
-$("scanGo").onclick = () => { $("scanRecent").replaceChildren(); const c = $("scanCode").value.replace(/\D/g, ""); if (c.length < 8){ toast("El código tiene 8 o 13 números"); return; } stopScan(); lookupCode(c); };
+$("scanGo").onclick = () => { const c = $("scanCode").value.replace(/\D/g, ""); if (c.length < 8){ toast("El código tiene 8 o 13 números"); return; } stopScan(); lookupCode(c); };
 $("scanCode").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("scanGo").click(); } });
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopScan(); });
 
