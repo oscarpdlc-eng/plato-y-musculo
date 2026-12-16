@@ -2766,7 +2766,8 @@ const loudMode = () => lsGet("pym.loud") === "1";
 function setSession(kind){ try{ if (navigator.audioSession) navigator.audioSession.type = kind; }catch(e){} }
 function applyAudioSession(){ setSession(loudMode() ? "playback" : "transient"); }
 function beepWav(){
-  const sr = 22050, tones = [[880, 0], [880, 0.4], [1320, 0.8]], dur = 1.25, n = Math.round(sr * dur);
+  // Campanilla suave: tres notas que suben (do, mi, sol), con un leve brillo y un final que se apaga poco a poco.
+  const sr = 22050, tones = [[1046.5, 0], [1318.5, 0.22], [1568, 0.44]], dur = 1.9, n = Math.round(sr * dur);
   const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
   const str = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true);
@@ -2774,7 +2775,12 @@ function beepWav(){
   v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
   for (let i = 0; i < n; i++){
     const t = i / sr; let x = 0;
-    for (const [f, st] of tones){ const u = t - st; if (u >= 0 && u < 0.3){ const env = Math.min(1, u / 0.01, (0.3 - u) / 0.03); x += (Math.sin(2 * Math.PI * f * u) > 0 ? 1 : -1) * 0.55 * env; } }
+    for (const [f, st] of tones){
+      const u = t - st; if (u < 0) continue;
+      const env = Math.min(1, u / 0.006) * Math.exp(-u * 3.2);
+      x += env * (0.5 * Math.sin(2 * Math.PI * f * u) + 0.16 * Math.sin(2 * Math.PI * f * 2 * u) * Math.exp(-u * 4) + 0.06 * Math.sin(2 * Math.PI * f * 3 * u) * Math.exp(-u * 6));
+    }
+    x *= Math.min(1, (dur - t) / 0.08);
     v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32000, true);
   }
   return new Blob([buf], {type:"audio/wav"});
@@ -2805,9 +2811,10 @@ function beepAt(startIn, times = 3){
     if (!audioCtx) return nodes;
     for (let i = 0; i < times; i++){
       const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t0 = audioCtx.currentTime + startIn + i * 0.38;
-      o.type = "square"; o.frequency.value = i === times - 1 ? 1320 : 880;
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.6, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
-      o.connect(g).connect(audioCtx.destination); o.start(t0); o.stop(t0 + 0.32); nodes.push(o);
+      const tt = audioCtx.currentTime + startIn + i * 0.22;
+      o.type = "sine"; o.frequency.value = [1046.5, 1318.5, 1568][i % 3];
+      g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.5, tt + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, tt + 1.2);
+      o.connect(g).connect(audioCtx.destination); o.start(tt); o.stop(tt + 1.25); nodes.push(o);
     }
   }catch(e){}
   return nodes;
