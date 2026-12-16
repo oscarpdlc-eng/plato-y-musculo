@@ -2761,7 +2761,7 @@ const hhmmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3
 // Sonido del descanso. En iPhone el «Web Audio» lo silencia el interruptor de silencio y se apaga cuando
 // el iPhone duerme la página; por eso el pitido es un pequeño archivo de audio (como una canción corta),
 // que se «desbloquea» al tocar ✓ y luego puede sonar solo al acabar el descanso.
-let schedNodes = [], alarmEl = null;
+let schedNodes = [], alarmEl = null, alarmReal = 0;
 const loudMode = () => lsGet("pym.loud") === "1";
 function setSession(kind){ try{ if (navigator.audioSession) navigator.audioSession.type = kind; }catch(e){} }
 function applyAudioSession(){ setSession(loudMode() ? "playback" : "transient"); }
@@ -2792,9 +2792,12 @@ function alarmAudio(){
 // Llamar dentro de un toque: reproduce el pitido en silencio un instante para que luego pueda sonar solo.
 function unlockAlarm(){
   try{
-    const a = alarmAudio(); applyAudioSession(); a.muted = true;
+    const a = alarmAudio(); applyAudioSession();
+    if (!a.paused && !a.muted) return; // ya está sonando de verdad
+    const id = alarmReal; a.muted = true;
     const p = a.play();
-    const done = () => { try{ a.pause(); a.currentTime = 0; }catch(e){} a.muted = false; };
+    // Si mientras tanto se ha pedido un pitido real, no lo cortamos.
+    const done = () => { if (alarmReal !== id) return; try{ a.pause(); a.currentTime = 0; }catch(e){} a.muted = false; };
     if (p && p.then) p.then(done, done); else done();
   }catch(e){}
 }
@@ -2823,7 +2826,7 @@ function beepAt(startIn, times = 3){
 function beep(){
   let ok = false;
   try{
-    const a = alarmAudio(); applyAudioSession(); a.muted = false; a.volume = 1;
+    const a = alarmAudio(); applyAudioSession(); alarmReal++; a.muted = false; a.volume = 1;
     try{ a.currentTime = 0; }catch(e){}
     const p = a.play(); ok = true;
     if (p && p.catch) p.catch(() => { try{ if (audioCtx?.state !== "running") audioCtx?.resume(); beepAt(0.02, 3); }catch(e){} });
