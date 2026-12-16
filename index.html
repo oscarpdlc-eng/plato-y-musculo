@@ -2698,9 +2698,9 @@ function renderTrain(){
   const loud = el("input",{type:"checkbox", id:"loudMode"}); loud.checked = loudMode();
   loud.onchange = () => { try{ localStorage.setItem("pym.loud", loud.checked ? "1" : "0"); }catch(e){} applyAudioSession(); toast(loud.checked ? "Sonará aunque el iPhone esté en silencio" : "Respeta el modo silencio"); };
   clk.append(el("div",{class:"soundrow"},
-    el("button",{class:"btn small ghost", type:"button", text:"🔊 Probar sonido", onclick:() => { beep(3); toast("Si no lo oyes, sube el volumen o activa «Sonar en silencio»"); }}),
+    el("button",{class:"btn small ghost", type:"button", text:"🔊 Probar sonido", onclick:() => { ensureAudio(); beep(); toast("Si no lo oyes, sube el volumen o activa «Sonar en silencio»"); }}),
     el("label",{class:"small remember", for:"loudMode"}, loud, " Sonar aunque el iPhone esté en silencio")),
-    el("span",{class:"fine", text:"Con «Sonar en silencio», la música que tengas puesta puede pausarse al pitar. Deja la pantalla encendida: si bloqueas el iPhone, puede que no suene."}));
+    el("span",{class:"fine", text:"Si tienes música, baja un momento al pitar. Con «Sonar en silencio» puede pausarse. Deja la app abierta: si bloqueas el iPhone o cambias de app, pitará al volver."}));
   sc.append(clk);
   draft.ex.forEach((e, ei) => {
     const x = EX[e.id], a = advice(e.id, e.lo, e.hi), last = lastFor(e.id), main = ei < 2;
@@ -2758,18 +2758,45 @@ const REST_MAIN = 90, REST_OTHER = 90;
 let rest = null, clockTimer = null, wakeLock = null, audioCtx = null;
 const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const hhmmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600); return h ? `${h}:${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` : mmss(s); };
-// Sonido del descanso. En iPhone: el audio solo se puede «desbloquear» al tocar algo, y el modo silencio
-// silencia las webs salvo que pidamos sesión de reproducción («Sonar aunque esté en silencio»).
-let schedNodes = [];
+// Sonido del descanso. En iPhone el «Web Audio» lo silencia el interruptor de silencio y se apaga cuando
+// el iPhone duerme la página; por eso el pitido es un pequeño archivo de audio (como una canción corta),
+// que se «desbloquea» al tocar ✓ y luego puede sonar solo al acabar el descanso.
+let schedNodes = [], alarmEl = null;
 const loudMode = () => lsGet("pym.loud") === "1";
-function applyAudioSession(){ try{ if (navigator.audioSession) navigator.audioSession.type = loudMode() ? "playback" : "auto"; }catch(e){} }
-function ensureAudio(){
+function setSession(kind){ try{ if (navigator.audioSession) navigator.audioSession.type = kind; }catch(e){} }
+function applyAudioSession(){ setSession(loudMode() ? "playback" : "transient"); }
+function beepWav(){
+  const sr = 22050, tones = [[880, 0], [880, 0.4], [1320, 0.8]], dur = 1.25, n = Math.round(sr * dur);
+  const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const str = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++){
+    const t = i / sr; let x = 0;
+    for (const [f, st] of tones){ const u = t - st; if (u >= 0 && u < 0.3){ const env = Math.min(1, u / 0.01, (0.3 - u) / 0.03); x += (Math.sin(2 * Math.PI * f * u) > 0 ? 1 : -1) * 0.55 * env; } }
+    v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32000, true);
+  }
+  return new Blob([buf], {type:"audio/wav"});
+}
+function alarmAudio(){
+  if (!alarmEl){ alarmEl = new Audio(URL.createObjectURL(beepWav())); alarmEl.preload = "auto"; alarmEl.setAttribute("playsinline", ""); }
+  return alarmEl;
+}
+// Llamar dentro de un toque: reproduce el pitido en silencio un instante para que luego pueda sonar solo.
+function unlockAlarm(){
   try{
-    applyAudioSession();
+    const a = alarmAudio(); applyAudioSession(); a.muted = true;
+    const p = a.play();
+    const done = () => { try{ a.pause(); a.currentTime = 0; }catch(e){} a.muted = false; };
+    if (p && p.then) p.then(done, done); else done();
+  }catch(e){}
+}
+function ensureAudio(){
+  unlockAlarm();
+  try{
     audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state !== "running") audioCtx.resume();
-    // Un sonido vacío dentro del toque deja el audio desbloqueado para después.
-    const b = audioCtx.createBuffer(1, 1, 22050), src = audioCtx.createBufferSource(); src.buffer = b; src.connect(audioCtx.destination); src.start(0);
   }catch(e){}
 }
 function beepAt(startIn, times = 3){
@@ -2785,15 +2812,20 @@ function beepAt(startIn, times = 3){
   }catch(e){}
   return nodes;
 }
-function beep(times = 3){ ensureAudio(); beepAt(0.02, times); try{ navigator.vibrate?.([300, 120, 300, 120, 500]); }catch(e){} }
-function clearSched(){ schedNodes.forEach(o => { try{ o.stop(); }catch(e){} }); schedNodes = []; }
-// Deja programado el pitido en el reloj de sonido: suena a su hora aunque el iPhone frene los temporizadores de la web.
-function scheduleRestBeep(){
-  clearSched();
-  if (!rest || !audioCtx) return;
-  const left = (rest.end - Date.now()) / 1000;
-  if (left > 0.2){ schedNodes = beepAt(left, 3); rest.sched = audioCtx.state === "running"; }
+// Hace sonar el pitido. Si el iPhone no deja usar el archivo, prueba con el otro sistema de sonido.
+function beep(){
+  let ok = false;
+  try{
+    const a = alarmAudio(); applyAudioSession(); a.muted = false; a.volume = 1;
+    try{ a.currentTime = 0; }catch(e){}
+    const p = a.play(); ok = true;
+    if (p && p.catch) p.catch(() => { try{ if (audioCtx?.state !== "running") audioCtx?.resume(); beepAt(0.02, 3); }catch(e){} });
+  }catch(e){}
+  if (!ok){ try{ beepAt(0.02, 3); }catch(e){} }
+  try{ navigator.vibrate?.([300, 120, 300, 120, 500]); }catch(e){}
 }
+function clearSched(){ schedNodes.forEach(o => { try{ o.stop(); }catch(e){} }); schedNodes = []; }
+function scheduleRestBeep(){ clearSched(); }
 async function keepAwake(on){
   try{
     if (on && !wakeLock && navigator.wakeLock && document.visibilityState === "visible"){ wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener?.("release", () => { wakeLock = null; }); }
@@ -2819,7 +2851,7 @@ function tickClock(){
     $("restTime").textContent = mmss(left); $("restLbl").textContent = `Descanso · ${rest.label}`;
     $("restFill").style.width = Math.min(100, 100 - left / rest.total * 100) + "%";
   } else {
-    if (!rest.rang){ rest.rang = true; if (!rest.sched || audioCtx?.state !== "running") beep(3); else { try{ navigator.vibrate?.([300, 120, 300, 120, 500]); }catch(e){} } }
+    if (!rest.rang){ rest.rang = true; if (left > -20) beep(); }
     bar.classList.add("done"); $("restTime").textContent = "¡Ya!"; $("restLbl").textContent = `Siguiente serie · ${rest.label}`; $("restFill").style.width = "100%";
     if (left < -20) rest = null;
   }
