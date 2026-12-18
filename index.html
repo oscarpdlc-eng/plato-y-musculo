@@ -1115,6 +1115,14 @@ function weekStats(endIso, eaten){
   out.sLog = n / 7;
   out.score = Math.round((out.sKcal * .35 + out.sProt * .30 + out.sTrain * .20 + out.sLog * .15) * 100) / 10;
   out.avgK = n ? out.sumK / n : 0; out.avgP = n ? out.sumP / n : 0;
+  // ¿Encaja el nivel de actividad de «Mi plan» con lo que entrenas de verdad? (últimas 2 semanas)
+  out.actHint = null;
+  if (!isExample && profile?.act && workouts.some(w => w.date <= shift(endIso, -14))){
+    const from = shift(endIso, -13), perWk = workouts.filter(w => w.date >= from && w.date <= endIso).length / 2;
+    const LV = [["1.2", 0, 0.5, "Sedentario"], ["1.375", 0.5, 3, "1–3 días/semana"], ["1.55", 3, 5.5, "3–5 días/semana"], ["1.725", 5.5, 7.1, "6–7 días/semana"]];
+    const cur = LV.find(l => l[0] === String(profile.act)), fit = LV.find(l => perWk >= l[1] && perWk < l[2]);
+    if (cur && fit && cur !== fit) out.actHint = {perWk, cur: cur[3], fit: fit[3], up: parseFloat(fit[0]) > parseFloat(cur[0])};
+  }
   return out;
 }
 const gradeOf = sc => sc >= 9 ? ["Sobresaliente","g-a"] : sc >= 7 ? ["Notable","g-b"] : sc >= 6 ? ["Bien","g-c"] : sc >= 5 ? ["Suficiente","g-d"] : ["Insuficiente","g-e"];
@@ -1131,6 +1139,7 @@ function scoreComments(s){
   if (s.planned){ if (s.done >= s.planned) good.push(`Has hecho todos los entrenos previstos (${s.done} de ${s.planned}).`); else bad.push(`Entrenaste ${s.done} de ${s.planned} días previstos. Sin el estímulo del entreno, la comida no se convierte en músculo.`); }
   if (n < 5) bad.push(`Solo apuntaste ${n} de 7 días. Con pocos datos la nota es menos fiable: intenta apuntar cada día, aunque sea aproximado.`);
   else if (n === 7) good.push("Has apuntado los 7 días. ¡Esa constancia es la base de todo!");
+  if (s.actHint){ const h = s.actHint; bad.unshift(`En las últimas 2 semanas entrenaste ${h.perWk === 1 ? "1 día" : `unos ${String(Math.round(h.perWk * 10) / 10).replace(".", ",")} días`} por semana, pero en «Mi plan» tienes «${h.cur}». Cámbialo a «${h.fit}» para que tu objetivo de calorías sea real (${h.up ? "ahora te quedas corto" : "ahora comes de más"}).`); }
   let tip;
   if (s.sProt < .7) tip = `Prioridad esta semana: la proteína. Apunta a ${Math.round(plan.prot / 4)} g en cada una de 4 comidas.`;
   else if (g === "bulk" && s.under >= 2) tip = "Prioridad: comer lo suficiente. Planifica la semana en «Menú → Semana» para no quedarte corto.";
