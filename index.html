@@ -1742,8 +1742,14 @@ function saveMyFood(f){
   const key = norm(f.name); myFoods = [{...f, mine: true, key}, ...myFoods.filter(x => x.key !== key)].slice(0, 300);
   store.setMyFoods({list: myFoods.map(({key, ...x}) => x)});
 }
-function deleteMyFood(f){ myFoods = myFoods.filter(x => x.key !== f.key); store.setMyFoods({list: myFoods.map(({key, ...x}) => x)}); renderFoodResults(); toast("Quitado de «Mis alimentos»"); }
-const allFoods = () => [...myFoods, ...FOOD_DATA];
+function dropRecent(name){ try{ localStorage.setItem("pym.recentFoods", JSON.stringify(recentFoods().filter(n => n !== name))); }catch(e){} }
+function deleteMyFood(f){ myFoods = myFoods.filter(x => x.key !== f.key); store.setMyFoods({list: myFoods.map(({key, ...x}) => x)}); if (!FOOD_DATA.some(x => x.name === f.name)) dropRecent(f.name); renderFoodResults(); toast(`«${f.name}» borrado de «Mis alimentos»`); }
+// Alimentos de la lista que has ocultado (no se borran de la app: se pueden recuperar).
+const hiddenFoods = () => { try{ return JSON.parse(localStorage.getItem("pym.hiddenFoods") || "[]"); }catch(e){ return []; } };
+function setHidden(list){ try{ localStorage.setItem("pym.hiddenFoods", JSON.stringify(list)); }catch(e){} }
+function hideFood(f){ setHidden([...new Set([...hiddenFoods(), f.key])]); dropRecent(f.name); renderFoodResults(); toast(`«${f.name}» quitado de la lista`); }
+function unhideFood(f){ setHidden(hiddenFoods().filter(k => k !== f.key)); renderFoodResults(); toast(`«${f.name}» vuelve a la lista`); }
+const allFoods = () => { const h = new Set(hiddenFoods()); return [...myFoods, ...FOOD_DATA.filter(f => !h.has(f.key))]; };
 function searchFoods(q){
   const words = norm(q).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
@@ -1758,20 +1764,35 @@ function renderFoodResults(){
   if (title) box.append(el("span",{class:"label", text:title}));
   if (!q && myFoods.length){
     const mine = el("details",{class:"myfoods"}, el("summary",{text:`Mis alimentos (${myFoods.length})`}));
-    myFoods.forEach(f => mine.append(foodRow(f, true)));
+    myFoods.forEach(f => mine.append(foodRow(f)));
     box.append(mine);
+  }
+  const hid = !q ? FOOD_DATA.filter(f => hiddenFoods().includes(f.key)) : [];
+  if (hid.length){
+    const hb = el("details",{class:"myfoods"}, el("summary",{text:`Quitados de la lista (${hid.length})`}));
+    hid.forEach(f => hb.append(el("div",{class:"foodline"},
+      el("span",{class:"foodrow foodname", style:"cursor:default"}, f.name),
+      el("button",{type:"button", class:"btn small ghost", text:"Recuperar", onclick:() => unhideFood(f)}))));
+    box.append(hb);
   }
   if (q && !list.length) box.append(el("p",{class:"small muted", text:"No está en la lista. Prueba con otra palabra, usa «A mano» o la foto con IA."}));
   if (!q && !list.length) box.append(el("p",{class:"small muted", text:"Escribe un alimento: arroz, pollo, yogur, plátano…"}));
-  list.forEach(f => box.append(foodRow(f, false)));
+  list.forEach(f => box.append(foodRow(f)));
 }
-function foodRow(f, withDelete){
+function foodRow(f){
   const row = el("div",{class:"foodline"},
     el("button",{type:"button", class:"foodrow", onclick:() => pickFood(f)},
       el("span",{class:"foodname"}, f.name, f.mine ? el("span",{class:"minechip", text:"Mío"}) : null),
       el("span",{class:"num small muted", text: f.unit ? `${fmt(f.k)} kcal · P ${fmt(f.p)} /ración` : `${fmt(f.k)} kcal · P ${String(f.p).replace(".", ",")} /100 g`})));
-  if (withDelete) row.append(el("button",{type:"button", class:"xbtn", "aria-label":"Quitar " + f.name + " de mis alimentos", text:"×", onclick:() => deleteMyFood(f)}));
-  return row;
+  // Borrar siempre pide confirmación. Los tuyos se borran; los de la lista se ocultan (recuperables).
+  const bar = el("div",{class:"delbar", hidden:""},
+    el("span",{class:"small", text: f.mine ? `¿Borrar «${f.name}» de «Mis alimentos»?` : `¿Quitar «${f.name}» de la lista? Podrás recuperarlo abajo, en «Quitados de la lista».`}),
+    el("div",{class:"row-actions"},
+      el("button",{type:"button", class:"btn small danger", text: f.mine ? "Sí, borrar" : "Sí, quitar", onclick:() => f.mine ? deleteMyFood(f) : hideFood(f)}),
+      el("button",{type:"button", class:"btn small ghost", text:"No", onclick:() => { bar.hidden = true; }})));
+  row.append(el("button",{type:"button", class:"xbtn", "aria-label":(f.mine ? "Borrar " : "Quitar ") + f.name, text:"×", onclick:() => {
+    document.querySelectorAll("#foodRes .delbar").forEach(b => { if (b !== bar) b.hidden = true; }); bar.hidden = !bar.hidden; }}));
+  return el("div",{}, row, bar);
 }
 function pickFood(f){
   foodSel = f; $("foodRes").hidden = true; const pk = $("foodPick"); pk.hidden = false;
